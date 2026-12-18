@@ -21,7 +21,7 @@ export function AppHeader() {
           </div>
           <div className="leading-tight">
             <div className="font-display text-lg tracking-wider text-white sm:text-xl">
-              CHANDARANA <span className="text-brand-gold">FOODPLUS</span>
+              AjiraConnect <span className="text-brand-gold">Kenya</span>
             </div>
             <div className="hidden text-[10px] uppercase tracking-[0.25em] text-white/60 sm:block">
               More than just food

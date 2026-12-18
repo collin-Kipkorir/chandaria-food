@@ -141,7 +141,7 @@ export default function InterviewsPage() {
   const [jobId, setJobId] = useState<string>(NONE_SELECT_VALUE);
   const [county, setCounty] = useState<string>(NONE_SELECT_VALUE);
   const [onlyNew, setOnlyNew] = useState(true);
-  const [subject, setSubject] = useState("You're shortlisted — Interview invitation for {{job}}");
+  const [subject, setSubject] = useState("Interview Invitation for the {{job}} Role");
   const DEFAULT_INVITATION_MESSAGE =
     "Hello {{name}},\n\nWe would like to invite you to interview for the {{job}} position in {{county}}. Interview date and venue will be communicated shortly. Please review the details and confirm your availability.\n\nPlease ensure you bring the following documents to the interview:\n1. Submit documents - {{documentUploadUrl}}\n2. Work Ethics / Labour Clearance - {{workEthicsUrl}}\n3. Food Handler Certificate - {{foodHandlerCertUrl}}\n\nThank you.";
 
@@ -467,6 +467,20 @@ export default function InterviewsPage() {
     }
   };
 
+  const handleTemplateEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    const anchor = target?.closest?.("a") as HTMLAnchorElement | null;
+    if (
+      anchor &&
+      (anchor.getAttribute("href") === "{{documentUploadUrl}}" ||
+        anchor.textContent?.toLowerCase().includes("upload pdf"))
+    ) {
+      e.preventDefault();
+      pendingUploadAnchorRef.current = anchor;
+      fileInputRef.current?.click();
+    }
+  };
+
   const handleFileInputChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
     const f = ev.target.files?.[0];
     if (!f) return;
@@ -486,6 +500,13 @@ export default function InterviewsPage() {
 
   return (
     <div className="p-4">
+      <input
+        type="file"
+        accept="application/pdf,.pdf"
+        ref={fileInputRef}
+        style={{ display: "none" }}
+        onChange={handleFileInputChange}
+      />
       <AdminHeader
         title="Interviews"
         subtitle="Manage interview invitations, bulk sends, and targeted applicant outreach."
@@ -601,6 +622,7 @@ export default function InterviewsPage() {
                         ref={templateEditorRef}
                         contentEditable={templateEditMode}
                         suppressContentEditableWarning
+                        onClick={handleTemplateEditorClick}
                         onBlur={() => {
                           const el = templateEditorRef.current;
                           if (!el) return;
@@ -634,7 +656,6 @@ export default function InterviewsPage() {
                   )}
                   {previewOpenLocal && (
                     <div className="mt-3 rounded-lg border border-border bg-background p-3" style={{ overflow: "auto" }}>
-                      <input type="file" accept="application/pdf" ref={fileInputRef} style={{ display: 'none' }} onChange={handleFileInputChange} />
                       <div onClick={handlePreviewClick} dangerouslySetInnerHTML={{ __html: previewHtmlLocal }} />
                     </div>
                   )}

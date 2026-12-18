@@ -12,7 +12,8 @@ import {
 import type { EmailLog, InterviewInvitation, JobApplication, Job } from "../types.ts";
 
 const emailService = new EmailService();
-const DEFAULT_INVITATION_SUBJECT = "Interview invitation details";
+const DEFAULT_INVITATION_SUBJECT = "Interview Invitation for the {{job}} Role";
+const BRAND_NAME = "AjiraConnect Kenya";
 const DEFAULT_INVITATION_MESSAGE =
   "Hello {{name}},\n\nWe would like to invite you to interview for the {{job}} position in {{county}}. Interview date and venue will be communicated shortly. Please review the details and confirm your availability.\n\nPlease ensure you bring the following documents to the interview:\n1. Submit documents - {{documentUploadUrl}}\n2. Work Ethics / Labour Clearance - {{workEthicsUrl}}\n3. Food Handler Certificate - {{foodHandlerCertUrl}}\n\nThank you.";
 
@@ -212,7 +213,7 @@ export async function sendInvitationsData(body: {
     }
 
     const job = jobs.find((j) => j.id === application.jobId);
-    const resolvedSubject = (body.subject ?? "").trim() || DEFAULT_INVITATION_SUBJECT;
+    const resolvedSubjectTemplate = (body.subject ?? "").trim() || DEFAULT_INVITATION_SUBJECT;
     const resolvedMessage = (body.message ?? "").trim() || DEFAULT_INVITATION_MESSAGE;
     const hour = new Date().getHours();
     const greeting = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : hour >= 17 && hour < 22 ? "Good evening" : "Hello";
@@ -225,7 +226,7 @@ export async function sendInvitationsData(body: {
       county: application.county ?? "",
       interview_date: body.interviewDate ?? "",
       location: body.location ?? application.county ?? "",
-      companyname: job?.companyName ?? "",
+      companyname: BRAND_NAME,
       sentdate: new Date().toISOString().slice(0,10),
       greeting,
       hremail: "",
@@ -233,6 +234,7 @@ export async function sendInvitationsData(body: {
       workethicsurl: body.workEthicsUrl ?? DEFAULT_CERT_URL,
       foodhandlercerturl: body.foodHandlerCertUrl ?? DEFAULT_CERT_URL,
     };
+    const resolvedSubject = replacePlaceholders(resolvedSubjectTemplate, data);
     const personalized = replacePlaceholders(resolvedMessage, data);
 
     // If admin provided a full HTML template in the request body, prefer that

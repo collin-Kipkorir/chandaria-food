@@ -1,5 +1,7 @@
 import { useApp } from "@/lib/store";
 import AdminFirebaseNotice from "@/components/AdminFirebaseNotice";
+import AdminHeader from "@/components/AdminHeader";
+import { Mail, MapPin, Users } from "lucide-react";
 
 export default function Dashboard() {
   const { users, applications, audits, bulkInviteStatus } = useApp();
@@ -10,7 +12,9 @@ export default function Dashboard() {
       .filter((status) => status.status === "sent" && status.applicationId)
       .map((status) => status.applicationId as string),
   );
-  const newApplicants = applications.filter((application) => !sentApplicantIds.has(application.id)).length;
+  const newApplicants = applications.filter(
+    (application) => !sentApplicantIds.has(application.id),
+  ).length;
   const sent = sentApplicantIds.size;
 
   const countySources = [
@@ -20,17 +24,20 @@ export default function Dashboard() {
   const byCounty = group(countySources, (value) => value);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <AdminFirebaseNotice />
-      <h1 className="text-2xl font-semibold">Dashboard</h1>
+      <AdminHeader
+        title="Dashboard"
+        subtitle="Monitor applicants, email activity, and regional recruitment data."
+      />
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <Stat label="All-time applicants" value={allTimeApplicants} />
-        <Stat label="New applicants" value={newApplicants} />
-        <Stat label="Emails sent" value={sent} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label="All-time applicants" value={allTimeApplicants} icon={Users} tone="green" />
+        <Stat label="New applicants" value={newApplicants} icon={Users} tone="gold" />
+        <Stat label="Emails sent" value={sent} icon={Mail} tone="blue" />
       </div>
 
-      <div className="grid gap-6">
+      <div className="grid gap-4">
         <Panel title="Users by county">
           <Bars data={byCounty} />
         </Panel>
@@ -56,19 +63,48 @@ export default function Dashboard() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  tone,
+}: {
+  label: string;
+  value: number;
+  icon: typeof Users;
+  tone: "green" | "gold" | "blue";
+}) {
+  const tones = {
+    green: "bg-brand-green/10 text-brand-green",
+    gold: "bg-brand-gold/20 text-brand-gold-dark",
+    blue: "bg-blue-50 text-blue-600",
+  };
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-semibold">{value}</div>
+    <div className="rounded-2xl border border-brand-green/10 bg-white p-5 shadow-[0_12px_35px_rgba(7,53,44,0.07)]">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {label}
+          </div>
+          <div className="mt-2 text-3xl font-bold tracking-tight text-brand-green-deep">
+            {value}
+          </div>
+        </div>
+        <div className={`rounded-xl p-3 ${tones[tone]}`}>
+          <Icon className="h-5 w-5" />
+        </div>
+      </div>
     </div>
   );
 }
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border bg-card p-5">
-      <h2 className="mb-3 font-semibold">{title}</h2>
+    <div className="rounded-2xl border border-brand-green/10 bg-white p-5 shadow-[0_12px_35px_rgba(7,53,44,0.07)]">
+      <h2 className="mb-4 flex items-center gap-2 font-semibold text-brand-green-deep">
+        {title === "Users by county" && <MapPin className="h-4 w-4 text-brand-green" />}
+        {title}
+      </h2>
       {children}
     </div>
   );

@@ -115,8 +115,8 @@ export default function UsersPage() {
         </select>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-xl border bg-card">
+        <table className="min-w-[760px] w-full text-sm">
           <thead className="bg-muted/40 text-left">
             <tr>
               <th className="p-3">Name</th>
