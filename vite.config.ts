@@ -3,6 +3,44 @@ import react from "@vitejs/plugin-react";
 import tsconfigPaths from "vite-tsconfig-paths";
 import tailwind from "@tailwindcss/vite";
 import type { IncomingMessage, ServerResponse } from "http";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+function loadExampleEnv(): Record<string, string> {
+  try {
+    const content = readFileSync(resolve(process.cwd(), ".env.example"), "utf8");
+    return content.split(/\r?\n/).reduce<Record<string, string>>(
+      (env, line) => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#")) return env;
+
+        const separator = trimmed.indexOf("=");
+        if (separator < 1) return env;
+
+        const key = trimmed.slice(0, separator).trim();
+        let value = trimmed.slice(separator + 1).trim();
+        if (
+          (value.startsWith('"') && value.endsWith('"')) ||
+          (value.startsWith("'") && value.endsWith("'"))
+        ) {
+          value = value.slice(1, -1);
+        }
+        env[key] = value;
+        return env;
+      },
+      {},
+    );
+  } catch {
+    return {};
+  }
+}
+
+function loadProjectEnv(mode: string): Record<string, string> {
+  return {
+    ...loadExampleEnv(),
+    ...loadEnv(mode, process.cwd(), ""),
+  };
+}
 
 function rawBody(request: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -61,7 +99,7 @@ export default defineConfig({
     {
       name: "api-route-middleware",
       async configureServer(server) {
-        const env = loadEnv(server.config.mode, process.cwd(), "");
+        const env = loadProjectEnv(server.config.mode);
         Object.assign(process.env, env);
         // Debug: Log loaded environment variables
         console.log("Loaded env variables:", {
@@ -77,7 +115,7 @@ export default defineConfig({
         server.middlewares.use(apiRouteMiddleware(serverHandler));
       },
       async configurePreviewServer(server) {
-        const env = loadEnv(server.config.mode, process.cwd(), "");
+        const env = loadProjectEnv(server.config.mode);
         Object.assign(process.env, env);
         const serverModule = await import("./src/server");
         const serverHandler = serverModule.default ?? serverModule;
