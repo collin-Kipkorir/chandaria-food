@@ -11,8 +11,7 @@ export class EmailJSProvider implements EmailProvider {
   constructor() {
     const service = process.env.EMAILJS_SERVICE_ID;
     const template = process.env.EMAILJS_TEMPLATE_ID;
-    const publicKey =
-      process.env.EMAILJS_PUBLIC_KEY ?? process.env.EMAILJS_USER_ID;
+    const publicKey = process.env.EMAILJS_PUBLIC_KEY;
     const privateKey = process.env.EMAILJS_PRIVATE_KEY;
     
     if (!service || !template || !publicKey) {

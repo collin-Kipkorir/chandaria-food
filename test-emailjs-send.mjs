@@ -29,7 +29,7 @@ async function loadEnv(path = '.env') {
 
   const service = process.env.EMAILJS_SERVICE_ID;
   const template = process.env.EMAILJS_TEMPLATE_ID;
-  const publicKey = process.env.EMAILJS_PUBLIC_KEY || process.env.EMAILJS_USER_ID;
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY;
   const to = process.env.EMAILJS_TO_EMAIL;
 
   if (!service || !template || !publicKey) {

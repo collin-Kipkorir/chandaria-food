@@ -42,7 +42,7 @@ function replacePlaceholders(template, data) {
 
   const service = process.env.EMAILJS_SERVICE_ID;
   const templateId = process.env.EMAILJS_TEMPLATE_ID;
-  const publicKey = process.env.EMAILJS_PUBLIC_KEY || process.env.EMAILJS_USER_ID;
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY;
   const accessToken = process.env.EMAILJS_PRIVATE_KEY || process.env.EMAILJS_ACCESS_TOKEN || process.env.EMAILJS_KEY || process.env.EMAILJS_PRIVATEKEY;
 
   if (!service || !templateId || !publicKey) {

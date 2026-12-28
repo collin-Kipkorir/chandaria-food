@@ -33,7 +33,7 @@ const db = admin.database();
 async function sendEmail(payload) {
   console.log("Sending email to", payload.to, "subject:", payload.subject);
   // Prefer EmailJS when configured
-  const publicKey = process.env.EMAILJS_PUBLIC_KEY || process.env.EMAILJS_USER_ID;
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY;
   if (process.env.EMAILJS_SERVICE_ID && process.env.EMAILJS_TEMPLATE_ID && publicKey) {
     try {
       const to = payload.to?.trim();
