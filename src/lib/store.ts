@@ -52,6 +52,7 @@ interface AppState {
   applications: JobApplication[];
   currentUserId: string | null;
   firebaseReady: boolean;
+  jobsReady: boolean;
 
   register: (
     data: Omit<User, "id" | "role" | "status" | "createdAt" | "passwordHash"> & {
@@ -148,6 +149,7 @@ export const useApp = create<AppState>()(
       applications: [],
       currentUserId: null,
       firebaseReady: false,
+      jobsReady: !isFirebaseConfigured,
 
       register: (data) => {
         const { users, settings } = get();
@@ -722,7 +724,10 @@ export function startFirebaseSync() {
       if (jobsSnap.exists()) {
         useApp.setState({
           jobs: toArray<Job>(jobsSnap.val()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+          jobsReady: true,
         });
+      } else {
+        useApp.setState({ jobsReady: true });
       }
       // populate users and settings from the initial snapshots we already fetched
       if (usersSnap.exists()) {
@@ -819,7 +824,7 @@ export function startFirebaseSync() {
   });
   onValue(ref(db, "jobs"), (snap) => {
     const list = toArray<Job>(snap.val()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    useApp.setState({ jobs: list });
+    useApp.setState({ jobs: list, jobsReady: true });
   });
   onValue(ref(db, "applications"), (snap) => {
     const rawData = snap.val();

@@ -113,6 +113,7 @@ const STEPS = [
 function JobDetail() {
   const { jobId } = useParams<{ jobId: string }>();
   const job = useApp((s) => s.jobs.find((j) => j.id === jobId));
+  const jobsReady = useApp((s) => s.jobsReady);
   const apply = useApp((s) => s.applyToJob);
 
   const [step, setStep] = useState(1);
@@ -132,6 +133,20 @@ function JobDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  if (!job && !jobsReady) {
+    return (
+      <div className="min-h-screen bg-brand-cream">
+        <AppHeader />
+        <main className="mx-auto max-w-3xl px-4 py-16 text-center">
+          <h1 className="font-display text-4xl text-brand-green-deep">Loading job details…</h1>
+          <p className="mt-3 text-sm text-brand-green-deep/70">
+            Please wait while the role is loaded.
+          </p>
+        </main>
+      </div>
+    );
+  }
 
   if (!job) {
     return (
