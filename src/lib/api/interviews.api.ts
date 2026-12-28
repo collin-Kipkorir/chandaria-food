@@ -160,6 +160,14 @@ export async function sendInvitationsData(body: {
   workEthicsUrl?: string;
   foodHandlerCertUrl?: string;
 }) {
+  const requestId = `invite-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  console.log(`[invites][${requestId}] request started`, {
+    jobId: body.jobId ?? null,
+    county: body.county ?? null,
+    notYetSent: Boolean(body.notYetSent),
+    applicationIds: body.applicationIds?.length ?? 0,
+  });
+
   const [applicationsValue, emailLogsValue, interviewsValue, jobsValue, inviteStatusesValue] = await Promise.all([
     getDatabaseValue<Record<string, unknown> | null>("applications"),
     getDatabaseValue<Record<string, unknown> | null>("emailLogs"),
@@ -172,6 +180,13 @@ export async function sendInvitationsData(body: {
   const interviews = objectToArray<InterviewInvitation>(interviewsValue);
   const jobs = objectToArray<Job>(jobsValue);
   const invitationStatuses = toInvitationStatusRecords(inviteStatusesValue);
+  console.log(`[invites][${requestId}] database records loaded`, {
+    applications: applications.length,
+    emailLogs: emailLogs.length,
+    interviews: interviews.length,
+    jobs: jobs.length,
+    invitationStatuses: invitationStatuses.length,
+  });
 
   const onlyNew = Boolean(body.notYetSent);
 
@@ -191,14 +206,23 @@ export async function sendInvitationsData(body: {
       return map;
     }, new Map()),
   ).map(([, app]) => app);
+  console.log(`[invites][${requestId}] target selection complete`, {
+    applications: applications.length,
+    filtered: targets.length,
+    uniqueRecipients: uniqueTargets.length,
+  });
 
   let filteredTargets = uniqueTargets;
   if (onlyNew) {
     const before = filteredTargets.length;
     filteredTargets = filteredTargets.filter((app) => !hasReceivedInvitation(app, emailLogs, interviews, invitationStatuses));
     const after = filteredTargets.length;
-    console.log(`[invites][filter] filtered ${before - after} previously-invited applicants out of ${before}`);
+    console.log(`[invites][${requestId}][filter] filtered ${before - after} previously-invited applicants out of ${before}`);
   }
+  console.log(`[invites][${requestId}] send loop ready`, {
+    recipients: filteredTargets.length,
+    onlyNew,
+  });
 
   let sent = 0;
   let skipped = 0;
@@ -209,14 +233,14 @@ export async function sendInvitationsData(body: {
     const already = shouldSkipInvitation(application, emailLogs, interviews, onlyNew, invitationStatuses);
     if (already) {
       skipped++;
-      console.log(`[invites][skip] skipping ${application.applicantEmail} (${application.id}) - already invited`);
+      console.log(`[invites][${requestId}][skip] skipping ${application.applicantEmail} (${application.id}) - already invited`);
       continue;
     }
 
     const recipientEmail = (application.applicantEmail ?? "").trim();
     if (!recipientEmail) {
       skipped++;
-      console.warn(`[invites][skip] skipping application ${application.id} - no applicant email on record`);
+      console.warn(`[invites][${requestId}][skip] skipping application ${application.id} - no applicant email on record`);
       continue;
     }
 
@@ -253,7 +277,11 @@ export async function sendInvitationsData(body: {
       html = buildHtmlBody(personalized, body.invitationUrl, body.invitationText);
     }
 
-    console.log(`[invites] sending to ${application.applicantEmail}`, { subject: resolvedSubject, html: Boolean(html) });
+    console.log(`[invites][${requestId}] sending to ${application.applicantEmail}`, {
+      applicationId: application.id,
+      subject: resolvedSubject,
+      htmlLength: html.length,
+    });
 
     const adminDb = getFirebaseAdminDatabase();
     const statusKey = buildInvitationStatusKey(application);
@@ -275,16 +303,27 @@ export async function sendInvitationsData(body: {
     }
 
     // Always send the designed HTML template as the message body. Do not send plain-text fallback.
+    const sendStartedAt = Date.now();
     const result = await emailService.send({
       to: recipientEmail,
       name: application.applicantName,
       subject: resolvedSubject,
       html,
     });
+    console.log(`[invites][${requestId}] provider result`, {
+      applicationId: application.id,
+      recipient: recipientEmail,
+      ok: result.ok,
+      durationMs: Date.now() - sendStartedAt,
+      error: result.error ?? null,
+    });
 
     // Detailed logging for send result to assist in diagnosing production failures
     if (!result.ok) {
-      console.error(`[invites][error] send failed for ${application.applicantEmail}`, { error: result.error });
+      console.error(`[invites][${requestId}][error] send failed for ${application.applicantEmail}`, {
+        applicationId: application.id,
+        error: result.error,
+      });
       if (adminDb) {
         await adminDb.ref(statusPath).set({
           id: statusKey,
@@ -299,7 +338,10 @@ export async function sendInvitationsData(body: {
         });
       }
     } else {
-      console.log(`[invites][ok] sent to ${application.applicantEmail}`, { info: result.info });
+      console.log(`[invites][${requestId}][ok] sent to ${application.applicantEmail}`, {
+        applicationId: application.id,
+        info: result.info,
+      });
       if (adminDb) {
         await adminDb.ref(statusPath).set({
           id: statusKey,
@@ -343,7 +385,9 @@ export async function sendInvitationsData(body: {
         createdAt: new Date().toISOString(),
       });
     } else {
-      console.warn(`Firebase Admin unavailable; skipping persistence for invitation ${application.id}`);
+      console.warn(`[invites][${requestId}] Firebase Admin unavailable; skipping persistence`, {
+        applicationId: application.id,
+      });
     }
 
     if (result.ok) {
@@ -362,7 +406,12 @@ export async function sendInvitationsData(body: {
     }
   }
 
-  return { sent, skipped, sentItems };
+  console.log(`[invites][${requestId}] request complete`, {
+    sent,
+    skipped,
+    sentItems: sentItems.length,
+  });
+  return { requestId, sent, skipped, sentItems };
 }
 
 export async function getInterviewHistoryData() {

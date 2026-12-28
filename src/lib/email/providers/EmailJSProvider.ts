@@ -65,7 +65,13 @@ export class EmailJSProvider implements EmailProvider {
     }
 
     try {
-      console.log("[EmailJSProvider] Sending email to:", payload.to);
+      console.log("[EmailJSProvider] request started", {
+        recipient: to,
+        templateId: this.templateId,
+        subjectLength: subject.length,
+        htmlLength: html.length,
+        strictMode: Boolean(this.privateKey),
+      });
       const res = await fetch(EMAILJS_API_URL, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -73,15 +79,25 @@ export class EmailJSProvider implements EmailProvider {
       });
 
       const text = await res.text();
-      console.log(`[EmailJSProvider] Response status: ${res.status}`, text);
+      console.log("[EmailJSProvider] response received", {
+        status: res.status,
+        ok: res.ok,
+        responseLength: text.length,
+      });
       
       if (!res.ok) {
         const errorMsg = `${res.status} ${text}`;
-        console.error("[EmailJSProvider] Send failed:", errorMsg);
+        console.error("[EmailJSProvider] send failed", {
+          status: res.status,
+          response: text,
+        });
         return { ok: false, error: errorMsg };
       }
       
-      console.log("[EmailJSProvider] Email sent successfully to:", payload.to);
+      console.log("[EmailJSProvider] email sent successfully", {
+        recipient: to,
+        status: res.status,
+      });
       
       // Try to parse as JSON, but handle plain text responses (e.g., "OK")
       let info = null;

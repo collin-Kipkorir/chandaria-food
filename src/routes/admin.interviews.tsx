@@ -290,6 +290,11 @@ export default function InterviewsPage() {
 
     try {
       const resolvedSubject = (subject && subject.trim()) || `Interview Invitation for ${selectedJob?.title ?? "applicant applied role"}`;
+      console.log("[admin][interviews] send started", {
+        jobId: jobId !== "__none__" ? jobId : null,
+        county: county !== "__none__" ? county : null,
+        onlyNew,
+      });
       const response = await fetch("/api/interviews/send", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -322,6 +327,11 @@ export default function InterviewsPage() {
         throw new Error(detail || `Send request failed (${response.status})`);
       }
       const result = await response.json();
+      console.log("[admin][interviews] send response", {
+        requestId: result.requestId,
+        sent: result.sent,
+        skipped: result.skipped,
+      });
       setRecentSends((prev) => [...(result.sentItems ?? []), ...prev].slice(0, 6));
       setPreview((prev) => ({
         total: prev.total,

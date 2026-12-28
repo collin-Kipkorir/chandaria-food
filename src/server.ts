@@ -126,9 +126,17 @@ export default {
         }
 
         const raw = await request.text();
-        console.log("API /api/interviews/send raw body:", raw);
+        console.log("[api][interviews/send] request received", {
+          bodyLength: raw.length,
+          contentType: request.headers.get("content-type"),
+        });
         const body = raw ? JSON.parse(raw) : {};
         const result = await sendInvitationsData(body);
+        console.log("[api][interviews/send] request complete", {
+          requestId: result.requestId,
+          sent: result.sent,
+          skipped: result.skipped,
+        });
         return new Response(JSON.stringify(result), {
           status: 200,
           headers: {

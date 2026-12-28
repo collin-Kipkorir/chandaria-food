@@ -14,6 +14,10 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
+    console.log("[api][interviews/send] request received", {
+      method: req.method,
+      contentType: req.headers?.["content-type"],
+    });
     const { sendInvitationsData } = await import("../../src/lib/api/interviews.api.js");
     let body: unknown = req.body ?? {};
     if (typeof body === "string") {
@@ -24,6 +28,11 @@ export default async function handler(req: any, res: any) {
       body = text ? JSON.parse(text) : {};
     }
     const result = await sendInvitationsData(body as Record<string, unknown>);
+    console.log("[api][interviews/send] request complete", {
+      requestId: result.requestId,
+      sent: result.sent,
+      skipped: result.skipped,
+    });
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.status(200).json(result);
   } catch (error) {
