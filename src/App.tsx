@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -170,6 +171,7 @@ const KENYA_COUNTIES = [
 
 // ---------------- App ----------------
 export default function App() {
+  const navigate = useNavigate();
   const allJobs = useApp((s) => s.jobs);
   const jobs = useMemo(() => allJobs.filter((j) => j.status === "open"), [allJobs]);
   const [activeJob, setActiveJob] = useState<Job | null>(null);
@@ -214,7 +216,10 @@ export default function App() {
       {activeJob ? (
         <JobDetailView job={activeJob} onBack={() => setActiveJob(null)} />
       ) : (
-        <Landing jobs={jobs} onOpenJob={setActiveJob} />
+        <Landing
+          jobs={jobs}
+          onOpenJob={(job) => navigate(`/jobs/${encodeURIComponent(job.id)}`)}
+        />
       )}
       <Footer />
     </div>
