@@ -16,6 +16,13 @@ const DEFAULT_INVITATION_SUBJECT = "Interview Invitation for the {{job}} Role";
 const BRAND_NAME = "AjiraConnect Kenya";
 const DEFAULT_INVITATION_MESSAGE =
   "Hello {{name}},\n\nWe would like to invite you to interview for the {{job}} position in {{county}}. Interview date and venue will be communicated shortly. Please review the details and confirm your availability.\n\nPlease ensure you bring the following documents to the interview:\n1. Submit documents - {{documentUploadUrl}}\n2. Work Ethics / Labour Clearance - {{workEthicsUrl}}\n3. Food Handler Certificate - {{foodHandlerCertUrl}}\n\nThank you.";
+const EMAILJS_RATE_LIMIT_DELAY_MS = 1100;
+
+function waitForEmailRateLimit() {
+  return new Promise<void>((resolve) =>
+    setTimeout(resolve, EMAILJS_RATE_LIMIT_DELAY_MS),
+  );
+}
 
 function replacePlaceholders(template: string, data: Record<string, string>) {
   return template.replace(/{{\s*([^}]+)\s*}}/g, (_, key) => {
@@ -197,7 +204,8 @@ export async function sendInvitationsData(body: {
   let skipped = 0;
   const sentItems: Array<{ applicantName: string; applicantEmail: string; subject: string; message: string; sentAt: string }> = [];
 
-  for (const application of filteredTargets) {
+  for (let index = 0; index < filteredTargets.length; index++) {
+    const application = filteredTargets[index];
     const already = shouldSkipInvitation(application, emailLogs, interviews, onlyNew, invitationStatuses);
     if (already) {
       skipped++;
@@ -347,6 +355,10 @@ export async function sendInvitationsData(body: {
         message: html,
         sentAt: new Date().toISOString(),
       });
+    }
+
+    if (index < filteredTargets.length - 1) {
+      await waitForEmailRateLimit();
     }
   }
 

@@ -29,11 +29,11 @@ async function loadEnv(path = '.env') {
 
   const service = process.env.EMAILJS_SERVICE_ID;
   const template = process.env.EMAILJS_TEMPLATE_ID;
-  const user = process.env.EMAILJS_USER_ID;
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY || process.env.EMAILJS_USER_ID;
   const to = process.env.EMAILJS_TO_EMAIL;
 
-  if (!service || !template || !user) {
-    console.error('EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID or EMAILJS_USER_ID not set. Set them in .env or the environment.');
+  if (!service || !template || !publicKey) {
+    console.error('EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID or EMAILJS_PUBLIC_KEY not set. Set them in .env or the environment.');
     process.exit(2);
   }
   if (!to) {
@@ -44,13 +44,11 @@ async function loadEnv(path = '.env') {
   const payload = {
     service_id: service,
     template_id: template,
-    user_id: user,
+    user_id: publicKey,
     template_params: {
-      to_email: to,
-      to_name: 'Test Recipient',
       subject: 'Test email from Chandaria (EmailJS)',
+      to_email: to,
       html: '<p>Hello — this is a test send from the Chandaria app using EmailJS.</p>',
-      text: 'Hello — this is a test send from the Chandaria app using EmailJS.'
     }
   };
 
@@ -84,7 +82,11 @@ async function loadEnv(path = '.env') {
     }
     console.log('EmailJS send response:', text || '<empty>');
   } catch (err) {
-    console.error('EmailJS send error:', err);
+    console.error('EmailJS send error:', {
+      status: err?.status,
+      text: err?.text,
+      error: err,
+    });
     process.exit(1);
   }
 })();

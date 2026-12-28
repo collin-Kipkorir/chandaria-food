@@ -33,21 +33,31 @@ const db = admin.database();
 async function sendEmail(payload) {
   console.log("Sending email to", payload.to, "subject:", payload.subject);
   // Prefer EmailJS when configured
-  if (process.env.EMAILJS_SERVICE_ID && process.env.EMAILJS_TEMPLATE_ID && process.env.EMAILJS_USER_ID) {
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY || process.env.EMAILJS_USER_ID;
+  if (process.env.EMAILJS_SERVICE_ID && process.env.EMAILJS_TEMPLATE_ID && publicKey) {
     try {
+      const to = payload.to?.trim();
+      const subject = payload.subject?.trim();
+      const html = (payload.html ?? payload.body ?? "").trim();
+      if (!to || !subject || !html) {
+        return {
+          ok: false,
+          error: "EmailJS requires non-empty to, subject, and html values",
+        };
+      }
+
       const body = {
         service_id: process.env.EMAILJS_SERVICE_ID,
         template_id: process.env.EMAILJS_TEMPLATE_ID,
-        user_id: process.env.EMAILJS_USER_ID,
+        user_id: publicKey,
         template_params: {
-          to_email: payload.to,
-          to_name: payload.name ?? "",
-          subject: payload.subject ?? "",
-          html: payload.html ?? payload.body ?? "",
-          text: payload.text ?? (payload.html || payload.body || "").replace(/<[^>]+>/g, ""),
-          reply_to: payload.replyTo ?? "",
+          subject,
+          to_email: to,
+          html,
         },
       };
+      const privateKey = process.env.EMAILJS_PRIVATE_KEY;
+      if (privateKey) body.accessToken = privateKey;
 
       const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
         method: "POST",
@@ -62,8 +72,17 @@ async function sendEmail(payload) {
       }
       return { ok: true, info: text ? JSON.parse(text) : null };
     } catch (err) {
-      console.error("EmailJS error", err);
-      return { ok: false, error: String(err) };
+      console.error("EmailJS error:", {
+        status: err?.status,
+        text: err?.text,
+        error: err,
+      });
+      return {
+        ok: false,
+        error: err?.status
+          ? `${err.status} ${err.text ?? err.message ?? String(err)}`
+          : String(err),
+      };
     }
   }
 
@@ -79,7 +98,8 @@ async function processOnce() {
   const items = snap.val();
   const keys = Object.keys(items || {});
   let processed = 0;
-  for (const key of keys) {
+  for (let index = 0; index < keys.length; index++) {
+    const key = keys[index];
     const item = items[key];
     try {
       const res = await sendEmail(item);
@@ -110,6 +130,9 @@ async function processOnce() {
       await db.ref(`emailLogs/${log.id}`).set(log);
       // optionally remove or leave for retry
       await db.ref(`emailQueue/${key}`).remove();
+    }
+    if (index < keys.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1100));
     }
   }
   return processed;

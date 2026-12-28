@@ -5,51 +5,58 @@ const EMAILJS_API_URL = "https://api.emailjs.com/api/v1.0/email/send";
 export class EmailJSProvider implements EmailProvider {
   private serviceId: string;
   private templateId: string;
-  private userId: string;
+  private publicKey: string;
   private privateKey: string | undefined;
 
   constructor() {
     const service = process.env.EMAILJS_SERVICE_ID;
     const template = process.env.EMAILJS_TEMPLATE_ID;
-    const user = process.env.EMAILJS_USER_ID;
+    const publicKey =
+      process.env.EMAILJS_PUBLIC_KEY ?? process.env.EMAILJS_USER_ID;
     const privateKey = process.env.EMAILJS_PRIVATE_KEY;
     
-    if (!service || !template || !user) {
+    if (!service || !template || !publicKey) {
       const missing = [];
       if (!service) missing.push("EMAILJS_SERVICE_ID");
       if (!template) missing.push("EMAILJS_TEMPLATE_ID");
-      if (!user) missing.push("EMAILJS_USER_ID");
+      if (!publicKey) missing.push("EMAILJS_PUBLIC_KEY");
       const message = `${missing.join(", ")} environment variable(s) required for EmailJSProvider`;
       console.error(`[EmailJSProvider] Initialization failed: ${message}`, {
         service: service ? "set" : "MISSING",
         template: template ? "set" : "MISSING", 
-        user: user ? "set" : "MISSING",
+        publicKey: publicKey ? "set" : "MISSING",
         privateKey: privateKey ? "set (for strict mode)" : "not set",
       });
       throw new Error(message);
     }
     this.serviceId = service;
     this.templateId = template;
-    this.userId = user;
+    this.publicKey = publicKey;
     this.privateKey = privateKey;
   }
 
   async send(payload: EmailPayload) {
+    const to = payload.to?.trim();
+    const subject = payload.subject?.trim();
+    const html = payload.html?.trim();
+
+    if (!to || !subject || !html) {
+      return {
+        ok: false,
+        error: "EmailJS requires non-empty to, subject, and html values",
+      };
+    }
+
     const templateParams = {
-      to_email: payload.to,
-      to_name: payload.name ?? "",
-      subject: payload.subject,
-      html: payload.html,
-      message: payload.text ?? payload.html?.replace(/<[^>]+>/g, "") ?? "",
-      text: payload.text ?? payload.html?.replace(/<[^>]+>/g, ""),
-      body: payload.html ?? payload.text ?? "",
-      reply_to: payload.replyTo ?? "",
+      subject,
+      to_email: to,
+      html,
     } as Record<string, unknown>;
 
     const body: Record<string, unknown> = {
       service_id: this.serviceId,
       template_id: this.templateId,
-      user_id: this.userId,
+      user_id: this.publicKey,
       template_params: templateParams,
     };
     
@@ -86,10 +93,23 @@ export class EmailJSProvider implements EmailProvider {
       }
       
       return { ok: true, info };
-    } catch (err: any) {
-      const errorMsg = err?.message ?? String(err);
-      console.error("[EmailJSProvider] Exception during send:", errorMsg, err);
-      return { ok: false, error: errorMsg };
+    } catch (err: unknown) {
+      const error = err as {
+        status?: unknown;
+        text?: unknown;
+        message?: unknown;
+      };
+      const status = error.status;
+      const text = error.text ?? error.message ?? String(err);
+      console.error("[EmailJSProvider] Exception during send:", {
+        status,
+        text,
+        error: err,
+      });
+      return {
+        ok: false,
+        error: status ? `${status} ${text}` : String(text),
+      };
     }
   }
 }

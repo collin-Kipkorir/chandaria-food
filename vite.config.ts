@@ -68,7 +68,10 @@ export default defineConfig({
           EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
           EMAILJS_SERVICE_ID: process.env.EMAILJS_SERVICE_ID ? "✓ loaded" : "✗ missing",
           EMAILJS_TEMPLATE_ID: process.env.EMAILJS_TEMPLATE_ID ? "✓ loaded" : "✗ missing",
-          EMAILJS_USER_ID: process.env.EMAILJS_USER_ID ? "✓ loaded" : "✗ missing",
+          EMAILJS_PUBLIC_KEY:
+            process.env.EMAILJS_PUBLIC_KEY || process.env.EMAILJS_USER_ID
+              ? "✓ loaded"
+              : "✗ missing",
         });
         const serverModule = await import("./src/server");
         const serverHandler = serverModule.default ?? serverModule;

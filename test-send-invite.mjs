@@ -42,11 +42,11 @@ function replacePlaceholders(template, data) {
 
   const service = process.env.EMAILJS_SERVICE_ID;
   const templateId = process.env.EMAILJS_TEMPLATE_ID;
-  const user = process.env.EMAILJS_USER_ID;
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY || process.env.EMAILJS_USER_ID;
   const accessToken = process.env.EMAILJS_PRIVATE_KEY || process.env.EMAILJS_ACCESS_TOKEN || process.env.EMAILJS_KEY || process.env.EMAILJS_PRIVATEKEY;
 
-  if (!service || !templateId) {
-    console.error('EMAILJS_SERVICE_ID or EMAILJS_TEMPLATE_ID not set in .env');
+  if (!service || !templateId || !publicKey) {
+    console.error('EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID or EMAILJS_PUBLIC_KEY not set in .env');
     process.exit(2);
   }
 
@@ -75,18 +75,15 @@ function replacePlaceholders(template, data) {
 
   const html = replacePlaceholders(tpl, data);
   const subject = `Interview Invitation for ${data.job}`;
-  const text = `Hello ${data.name},\nYou have been shortlisted for ${data.job} in ${data.county}.`;
 
   const payload = {
     service_id: service,
     template_id: templateId,
-    user_id: user,
+    user_id: publicKey,
     template_params: {
-      to_email: to,
-      to_name: data.name,
       subject,
+      to_email: to,
       html,
-      text,
     },
   };
 
@@ -106,7 +103,11 @@ function replacePlaceholders(template, data) {
     }
     console.log('EmailJS send response:', textRes || '<empty>');
   } catch (err) {
-    console.error('EmailJS send error:', err);
+    console.error('EmailJS send error:', {
+      status: err?.status,
+      text: err?.text,
+      error: err,
+    });
     process.exit(1);
   }
 })();
