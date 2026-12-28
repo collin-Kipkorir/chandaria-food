@@ -74,7 +74,11 @@ export function getFirebaseAdminDatabase(): Database | null {
 }
 
 async function fetchDatabaseValue<T>(path: string): Promise<T | null> {
-  if (!databaseURL) return null;
+  if (!databaseURL) {
+    throw new Error(
+      "Firebase database URL is not configured. Set FIREBASE_DATABASE_URL or VITE_FIREBASE_DATABASE_URL.",
+    );
+  }
   const url = `${normalizeDatabaseUrl(databaseURL)}/${path}.json`;
   const authParam = process.env.FIREBASE_DATABASE_SECRET
     ? `?auth=${encodeURIComponent(process.env.FIREBASE_DATABASE_SECRET)}`
@@ -102,7 +106,11 @@ export async function setDatabaseValue<T>(path: string, value: T): Promise<void>
     return;
   }
 
-  if (!databaseURL) return;
+  if (!databaseURL) {
+    throw new Error(
+      "Firebase database URL is not configured. Set FIREBASE_DATABASE_URL or VITE_FIREBASE_DATABASE_URL.",
+    );
+  }
   const url = `${normalizeDatabaseUrl(databaseURL)}/${path}.json`;
   const authParam = process.env.FIREBASE_DATABASE_SECRET
     ? `?auth=${encodeURIComponent(process.env.FIREBASE_DATABASE_SECRET)}`
