@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { Link, useParams } from "react-router-dom";
 import { useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { Button } from "@/components/ui/button";
@@ -110,7 +111,7 @@ const STEPS = [
 ] as const;
 
 function JobDetail() {
-  const { jobId } = Route.useParams();
+  const { jobId } = useParams<{ jobId: string }>();
   const job = useApp((s) => s.jobs.find((j) => j.id === jobId));
   const apply = useApp((s) => s.applyToJob);
 
