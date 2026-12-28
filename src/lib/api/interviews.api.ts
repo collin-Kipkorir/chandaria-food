@@ -226,6 +226,7 @@ export async function sendInvitationsData(body: {
 
   let sent = 0;
   let skipped = 0;
+  let failed = 0;
   const sentItems: Array<{ applicantName: string; applicantEmail: string; subject: string; message: string; sentAt: string }> = [];
 
   for (let index = 0; index < filteredTargets.length; index++) {
@@ -320,6 +321,7 @@ export async function sendInvitationsData(body: {
 
     // Detailed logging for send result to assist in diagnosing production failures
     if (!result.ok) {
+      failed++;
       console.error(`[invites][${requestId}][error] send failed for ${application.applicantEmail}`, {
         applicationId: application.id,
         error: result.error,
@@ -409,9 +411,10 @@ export async function sendInvitationsData(body: {
   console.log(`[invites][${requestId}] request complete`, {
     sent,
     skipped,
+    failed,
     sentItems: sentItems.length,
   });
-  return { requestId, sent, skipped, sentItems };
+  return { requestId, sent, skipped, failed, sentItems };
 }
 
 export async function getInterviewHistoryData() {

@@ -32,6 +32,7 @@ export default async function handler(req: any, res: any) {
       requestId: result.requestId,
       sent: result.sent,
       skipped: result.skipped,
+      failed: result.failed,
     });
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.status(200).json(result);

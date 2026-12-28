@@ -331,6 +331,7 @@ export default function InterviewsPage() {
         requestId: result.requestId,
         sent: result.sent,
         skipped: result.skipped,
+        failed: result.failed,
       });
       setRecentSends((prev) => [...(result.sentItems ?? []), ...prev].slice(0, 6));
       setPreview((prev) => ({
@@ -338,7 +339,13 @@ export default function InterviewsPage() {
         alreadyInvited: prev.alreadyInvited + (result.sent ?? 0),
         toSend: Math.max(0, prev.toSend - (result.sent ?? 0)),
       }));
-      toast.success(`Sent ${result.sent} invitations, skipped ${result.skipped}`);
+      if (result.failed > 0) {
+        toast.error(
+          `Sent ${result.sent}, skipped ${result.skipped}, failed ${result.failed}`,
+        );
+      } else {
+        toast.success(`Sent ${result.sent} invitations, skipped ${result.skipped}`);
+      }
       await refreshPreview(false);
       setOpen(false);
     } catch (err) {

@@ -136,6 +136,7 @@ export default {
           requestId: result.requestId,
           sent: result.sent,
           skipped: result.skipped,
+          failed: result.failed,
         });
         return new Response(JSON.stringify(result), {
           status: 200,
