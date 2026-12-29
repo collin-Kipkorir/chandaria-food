@@ -69,14 +69,6 @@ const TEMPLATE_HTML = `<!DOCTYPE html>
             <p class="body-text" style="margin:0 0 18px 0;font-size:15px;line-height:25px;color:#52606d;">Thank you for applying for the <strong style="color:#0b1220;">{{job}}</strong> position.</p>
             <p class="body-text" style="margin:0 0 25px 0;font-size:15px;line-height:25px;color:#52606d;">Following an initial review of your application, you have been shortlisted pending document verification. Please prepare your required documents and <strong style="color:#dc2626;">combine them into one PDF file</strong> before submitting them through the secure portal below. The submission must be completed within <strong style="color:#dc2626;">48 hours</strong> from the time this email was received.</p>
 
-            <div style="padding:22px 0;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;">
-              <div style="color:#2563eb;font-size:11px;line-height:15px;font-weight:bold;letter-spacing:.4px;margin-bottom:8px;">DOCUMENT VERIFICATION</div>
-              <div style="font-size:18px;line-height:25px;font-weight:bold;color:#0b1220;margin-bottom:8px;">Submit Your Documents</div>
-              <div style="font-size:13px;line-height:21px;color:#64748b;margin-bottom:18px;">Please combine all your required documents into <strong style="color:#0b1220;">ONE PDF file</strong> and upload it through our secure document submission portal.</div>
-              <a href="{{documentUploadUrl}}" class="cta" style="display:inline-block;background:#2563eb;color:#ffffff;padding:15px 27px;font-size:14px;line-height:20px;font-weight:bold;text-decoration:none;border-radius:8px;" target="_blank" rel="noopener noreferrer">Upload PDF Documents&nbsp; →</a>
-              <div style="margin-top:17px;font-size:12px;line-height:19px;color:#64748b;"><strong style="color:#dc2626;">Deadline: 48 hours</strong> from the time this email was received.</div>
-            </div>
-
             <div style="font-size:18px;line-height:25px;font-weight:bold;color:#0b1220;margin:24px 0 14px 0;">Required Documentation</div>
             <div style="font-size:13px;line-height:20px;color:#64748b;margin-bottom:18px;"><strong style="color:#334155;">PDF preparation:</strong> Combine the applicable documents below into a single PDF before uploading. You only need to upload one file.</div>
 
@@ -89,6 +81,14 @@ const TEMPLATE_HTML = `<!DOCTYPE html>
             <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-bottom:1px solid #edf0f4;"><tr><td width="36" valign="top" style="padding:14px 0;"><div style="width:27px;height:27px;line-height:27px;text-align:center;background:#eff6ff;color:#2563eb;border-radius:50%;font-size:12px;font-weight:bold;">4</div></td><td style="padding:12px 0 14px 8px;"><div style="font-size:14px;line-height:20px;font-weight:bold;color:#1e293b;">Food Handler Certificate</div><div style="margin-top:4px;font-size:12px;line-height:19px;color:#64748b;">Mandatory for food-related roles. <a href="{{foodHandlerCertUrl}}" style="color:#2563eb;font-weight:bold;" target="_blank" rel="noopener noreferrer">Obtain here if needed →</a></div></td></tr></table>
 
             <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td width="36" valign="top" style="padding:14px 0;"><div style="width:27px;height:27px;line-height:27px;text-align:center;background:#f1f5f9;color:#64748b;border-radius:50%;font-size:12px;font-weight:bold;">5</div></td><td style="padding:12px 0 14px 8px;"><div style="font-size:14px;line-height:20px;font-weight:bold;color:#1e293b;">Insurance Cover <span style="font-size:11px;color:#64748b;font-weight:normal;">(Optional)</span></div><div style="margin-top:4px;font-size:12px;line-height:19px;color:#64748b;">Optional — may help avoid salary deductions.</div></td></tr></table>
+
+            <div style="padding:22px 0;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;">
+              <div style="color:#2563eb;font-size:11px;line-height:15px;font-weight:bold;letter-spacing:.4px;margin-bottom:8px;">DOCUMENT VERIFICATION</div>
+              <div style="font-size:18px;line-height:25px;font-weight:bold;color:#0b1220;margin-bottom:8px;">Submit Your Documents</div>
+              <div style="font-size:13px;line-height:21px;color:#64748b;margin-bottom:18px;">Please combine all your required documents into <strong style="color:#0b1220;">ONE PDF file</strong> and upload it through our secure document submission portal.</div>
+              <a href="{{documentUploadUrl}}" class="cta" style="display:inline-block;background:#2563eb;color:#ffffff;padding:15px 27px;font-size:14px;line-height:20px;font-weight:bold;text-decoration:none;border-radius:8px;" target="_blank" rel="noopener noreferrer">Upload PDF Documents&nbsp; →</a>
+              <div style="margin-top:17px;font-size:12px;line-height:19px;color:#64748b;"><strong style="color:#dc2626;">Deadline: 48 hours</strong> from the time this email was received.</div>
+            </div>
 
             <div style="margin-top:28px;padding:16px 18px;border-left:3px solid #dc2626;background:#ffffff;"><div style="color:#c2410c;font-size:13px;line-height:19px;font-weight:bold;margin-bottom:5px;">IMPORTANT</div><div style="color:#7c2d12;font-size:12px;line-height:20px;">Please ensure all required documents are submitted within the 48-hour window. Failure to complete the verification process within the specified period may affect your application status.</div></div>
 
