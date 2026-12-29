@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useApp } from "@/lib/store";
 import { toast } from "sonner";
+import careersStoreTeam from "@/assets/careers-store-team.jpg";
 import {
   ArrowLeft,
   ArrowRight,
@@ -264,6 +265,16 @@ function JobDetail() {
 
         {/* Hero */}
         <header className="relative mt-5 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-green via-brand-green-dark to-brand-green-deep p-6 text-white shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-500 sm:p-10">
+          <img
+            src={careersStoreTeam}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-brand-green-deep/95 via-brand-green-deep/80 to-brand-green-deep/45"
+          />
           <div
             aria-hidden
             className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-brand-gold/20 blur-3xl"
