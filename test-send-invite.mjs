@@ -74,7 +74,7 @@ function replacePlaceholders(template, data) {
   };
 
   const html = replacePlaceholders(tpl, data);
-  const subject = `Interview Invitation for ${data.job}`;
+  const subject = `Interview Invitation | ${data.job} Position | ${data.companyname}`;
 
   const payload = {
     service_id: service,

@@ -141,7 +141,9 @@ export default function InterviewsPage() {
   const [jobId, setJobId] = useState<string>(NONE_SELECT_VALUE);
   const [county, setCounty] = useState<string>(NONE_SELECT_VALUE);
   const [onlyNew, setOnlyNew] = useState(true);
-  const [subject, setSubject] = useState("Interview Invitation for the {{job}} Role");
+  const [subject, setSubject] = useState(
+    "Interview Invitation | {{job}} Position | {{companyName}}",
+  );
   const DEFAULT_INVITATION_MESSAGE =
     "Hello {{name}},\n\nWe would like to invite you to interview for the {{job}} position in {{county}}. Interview date and venue will be communicated shortly. Please review the details and confirm your availability.\n\nPlease ensure you bring the following documents to the interview:\n1. Submit documents - {{documentUploadUrl}}\n2. Work Ethics / Labour Clearance - {{workEthicsUrl}}\n3. Food Handler Certificate - {{foodHandlerCertUrl}}\n\nThank you.";
 
@@ -289,7 +291,9 @@ export default function InterviewsPage() {
     }
 
     try {
-      const resolvedSubject = (subject && subject.trim()) || `Interview Invitation for ${selectedJob?.title ?? "applicant applied role"}`;
+      const resolvedSubject =
+        (subject && subject.trim()) ||
+        `Interview Invitation | ${selectedJob?.title ?? "applicant applied role"} Position | ${selectedJob?.companyName ?? "AjiraConnect Kenya"}`;
       console.log("[admin][interviews] send started", {
         jobId: jobId !== "__none__" ? jobId : null,
         county: county !== "__none__" ? county : null,
