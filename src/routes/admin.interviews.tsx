@@ -56,15 +56,9 @@ const TEMPLATE_HTML = `<!DOCTYPE html>
         </tr>
 
         <tr>
-          <td class="mobile-padding" style="padding:28px 40px 10px 40px;">
-            <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ecfdf3" role="presentation" style="background:#ecfdf3;border:1px solid #bbf7d0;border-radius:10px;">
-              <tr>
-                <td style="padding:15px 16px;">
-                  <div style="color:#15803d;font-size:14px;line-height:20px;font-weight:bold;">✓ APPLICATION UPDATE</div>
-                  <div style="margin-top:4px;color:#166534;font-size:13px;line-height:20px;">You have been shortlisted for the next stage of the recruitment process.</div>
-                </td>
-              </tr>
-            </table>
+          <td class="mobile-padding" style="padding:28px 40px 0 40px;border-bottom:1px solid #e5e7eb;">
+            <div style="color:#15803d;font-size:14px;line-height:20px;font-weight:bold;">✓ APPLICATION UPDATE</div>
+            <div style="margin:4px 0 18px 0;color:#166534;font-size:13px;line-height:20px;">You have been shortlisted for the next stage of the recruitment process.</div>
           </td>
         </tr>
 
@@ -75,20 +69,16 @@ const TEMPLATE_HTML = `<!DOCTYPE html>
             <p class="body-text" style="margin:0 0 18px 0;font-size:15px;line-height:25px;color:#52606d;">Thank you for applying for the <strong style="color:#0b1220;">{{job}}</strong> position.</p>
             <p class="body-text" style="margin:0 0 25px 0;font-size:15px;line-height:25px;color:#52606d;">Following an initial review of your application, you have been shortlisted pending document verification. Please prepare your required documents and <strong style="color:#dc2626;">combine them into one PDF file</strong> before submitting them through the secure portal below. The submission must be completed within <strong style="color:#dc2626;">48 hours</strong> from the time this email was received.</p>
 
-            <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f8fafc" role="presentation" style="background:#f8fafc;border:1px solid #dbe3ec;border-radius:12px;margin-bottom:16px;">
-              <tr>
-                <td class="upload-card" style="padding:26px;">
-                  <div style="display:inline-block;background:#eff6ff;color:#2563eb;padding:7px 11px;border-radius:20px;font-size:11px;line-height:15px;font-weight:bold;letter-spacing:.4px;margin-bottom:12px;">DOCUMENT VERIFICATION</div>
-                  <div style="font-size:18px;line-height:25px;font-weight:bold;color:#0b1220;margin-bottom:8px;">Submit Your Documents</div>
-                  <div style="font-size:13px;line-height:21px;color:#64748b;margin-bottom:18px;">Please combine all your required documents into <strong style="color:#0b1220;">ONE PDF file</strong> and upload it through our secure document submission portal.</div>
-                  <table cellpadding="0" cellspacing="0" border="0" width="100%" role="presentation"><tr><td align="left"><a href="{{documentUploadUrl}}" class="cta" style="display:inline-block;background:#2563eb;color:#ffffff;padding:15px 27px;font-size:14px;line-height:20px;font-weight:bold;text-decoration:none;border-radius:8px;" target="_blank" rel="noopener noreferrer">Upload PDF Documents&nbsp; →</a></td></tr></table>
-                  <div style="margin-top:17px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;line-height:19px;color:#64748b;"><strong style="color:#dc2626;">Deadline: 48 hours</strong> from the time this email was received.</div>
-                </td>
-              </tr>
-            </table>
+            <div style="padding:22px 0;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;">
+              <div style="color:#2563eb;font-size:11px;line-height:15px;font-weight:bold;letter-spacing:.4px;margin-bottom:8px;">DOCUMENT VERIFICATION</div>
+              <div style="font-size:18px;line-height:25px;font-weight:bold;color:#0b1220;margin-bottom:8px;">Submit Your Documents</div>
+              <div style="font-size:13px;line-height:21px;color:#64748b;margin-bottom:18px;">Please combine all your required documents into <strong style="color:#0b1220;">ONE PDF file</strong> and upload it through our secure document submission portal.</div>
+              <a href="{{documentUploadUrl}}" class="cta" style="display:inline-block;background:#2563eb;color:#ffffff;padding:15px 27px;font-size:14px;line-height:20px;font-weight:bold;text-decoration:none;border-radius:8px;" target="_blank" rel="noopener noreferrer">Upload PDF Documents&nbsp; →</a>
+              <div style="margin-top:17px;font-size:12px;line-height:19px;color:#64748b;"><strong style="color:#dc2626;">Deadline: 48 hours</strong> from the time this email was received.</div>
+            </div>
 
-            <div style="font-size:18px;line-height:25px;font-weight:bold;color:#0b1220;margin-bottom:14px;">Required Documentation</div>
-            <div style="font-size:13px;line-height:20px;color:#64748b;margin-bottom:18px;padding:12px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;"><strong style="color:#334155;">PDF preparation:</strong> Combine the applicable documents below into a single PDF before uploading. You only need to upload one file.</div>
+            <div style="font-size:18px;line-height:25px;font-weight:bold;color:#0b1220;margin:24px 0 14px 0;">Required Documentation</div>
+            <div style="font-size:13px;line-height:20px;color:#64748b;margin-bottom:18px;"><strong style="color:#334155;">PDF preparation:</strong> Combine the applicable documents below into a single PDF before uploading. You only need to upload one file.</div>
 
             <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-bottom:1px solid #edf0f4;"><tr><td width="36" valign="top" style="padding:14px 0;"><div style="width:27px;height:27px;line-height:27px;text-align:center;background:#eff6ff;color:#2563eb;border-radius:50%;font-size:12px;font-weight:bold;">1</div></td><td style="padding:12px 0 14px 8px;"><div style="font-size:14px;line-height:20px;font-weight:bold;color:#1e293b;">Academic Certificate</div><div style="margin-top:4px;font-size:12px;line-height:19px;color:#64748b;">Mandatory — Higher Education or High School Certificate.</div></td></tr></table>
 
@@ -100,7 +90,7 @@ const TEMPLATE_HTML = `<!DOCTYPE html>
 
             <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td width="36" valign="top" style="padding:14px 0;"><div style="width:27px;height:27px;line-height:27px;text-align:center;background:#f1f5f9;color:#64748b;border-radius:50%;font-size:12px;font-weight:bold;">5</div></td><td style="padding:12px 0 14px 8px;"><div style="font-size:14px;line-height:20px;font-weight:bold;color:#1e293b;">Insurance Cover <span style="font-size:11px;color:#64748b;font-weight:normal;">(Optional)</span></div><div style="margin-top:4px;font-size:12px;line-height:19px;color:#64748b;">Optional — may help avoid salary deductions.</div></td></tr></table>
 
-            <table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff7ed" role="presentation" style="margin-top:28px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;"><tr><td style="padding:17px 18px;"><div style="color:#c2410c;font-size:13px;line-height:19px;font-weight:bold;margin-bottom:5px;">IMPORTANT</div><div style="color:#7c2d12;font-size:12px;line-height:20px;">Please ensure all required documents are submitted within the 48-hour window. Failure to complete the verification process within the specified period may affect your application status.</div></td></tr></table>
+            <div style="margin-top:28px;padding:16px 18px;border-left:3px solid #dc2626;background:#ffffff;"><div style="color:#c2410c;font-size:13px;line-height:19px;font-weight:bold;margin-bottom:5px;">IMPORTANT</div><div style="color:#7c2d12;font-size:12px;line-height:20px;">Please ensure all required documents are submitted within the 48-hour window. Failure to complete the verification process within the specified period may affect your application status.</div></div>
 
             <p class="body-text" style="margin:27px 0 18px 0;font-size:15px;line-height:25px;color:#52606d;">Once your documents have been reviewed and verified, we will send a follow-up email containing your <strong style="color:#0b1220;">interview date, time, and assigned branch.</strong></p>
             <p class="body-text" style="margin:0 0 25px 0;font-size:15px;line-height:25px;color:#52606d;">We congratulate you on being shortlisted and look forward to meeting you!</p>
