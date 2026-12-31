@@ -38,13 +38,15 @@ export default function Dashboard() {
     const submittedAt = new Date(application.createdAt);
     return Number.isNaN(submittedAt.getTime()) ? [] : [{ application, submittedAt }];
   });
-  const hourlyApplications = Array.from({ length: 24 }, (_, hour) => ({
-    hour: new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" }),
-    applications: validApplications.filter(({ submittedAt }) => submittedAt.getHours() === hour)
-      .length,
-  }));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const hourlyApplications = Array.from({ length: 24 }, (_, hour) => ({
+    hour: new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" }),
+    applications: validApplications.filter(
+      ({ submittedAt }) =>
+        localDateKey(submittedAt) === localDateKey(today) && submittedAt.getHours() === hour,
+    ).length,
+  }));
   const dailyApplications = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(today);
     date.setDate(today.getDate() - (6 - index));
@@ -89,7 +91,7 @@ export default function Dashboard() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Applications by hour">
-          <p className="mb-3 text-xs text-muted-foreground">All-time submissions · local time</p>
+          <p className="mb-3 text-xs text-muted-foreground">Today’s submissions · local time</p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
