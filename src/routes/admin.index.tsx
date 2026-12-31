@@ -1,7 +1,18 @@
 import { useApp } from "@/lib/store";
 import AdminFirebaseNotice from "@/components/AdminFirebaseNotice";
 import AdminHeader from "@/components/AdminHeader";
-import { Mail, MapPin, Users } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { BarChart3, Mail, MapPin, Users } from "lucide-react";
 
 export default function Dashboard() {
   const { users, applications, audits, bulkInviteStatus } = useApp();
@@ -23,6 +34,39 @@ export default function Dashboard() {
   ].filter(Boolean);
   const byCounty = group(countySources, (value) => value);
 
+  const validApplications = applications.flatMap((application) => {
+    const submittedAt = new Date(application.createdAt);
+    return Number.isNaN(submittedAt.getTime()) ? [] : [{ application, submittedAt }];
+  });
+  const hourlyApplications = Array.from({ length: 24 }, (_, hour) => ({
+    hour: new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" }),
+    applications: validApplications.filter(({ submittedAt }) => submittedAt.getHours() === hour)
+      .length,
+  }));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dailyApplications = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (6 - index));
+    const dateKey = localDateKey(date);
+    return {
+      day: date.toLocaleDateString([], { weekday: "short" }),
+      applications: validApplications.filter(
+        ({ submittedAt }) => localDateKey(submittedAt) === dateKey,
+      ).length,
+    };
+  });
+  const applicationStatuses = [
+    ["Submitted", "submitted"],
+    ["Reviewed", "reviewed"],
+    ["Shortlisted", "shortlisted"],
+    ["Hired", "hired"],
+    ["Rejected", "rejected"],
+  ].map(([label, status]): [string, number] => [
+    label,
+    applications.filter((application) => application.status === status).length,
+  ]);
+
   return (
     <div className="space-y-6">
       <AdminFirebaseNotice />
@@ -40,6 +84,58 @@ export default function Dashboard() {
       <div className="grid gap-4">
         <Panel title="Users by county">
           <Bars data={byCounty} />
+        </Panel>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel title="Applications by hour">
+          <p className="mb-3 text-xs text-muted-foreground">All-time submissions · local time</p>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={hourlyApplications}
+                margin={{ top: 4, right: 8, left: -20, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="hour" interval={2} tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Bar
+                  dataKey="applications"
+                  name="Applications"
+                  fill="#14804a"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+        <Panel title="Applications — last 7 days">
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart
+                data={dailyApplications}
+                margin={{ top: 8, right: 12, left: -20, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Line
+                  type="monotone"
+                  dataKey="applications"
+                  name="Applications"
+                  stroke="#14804a"
+                  strokeWidth={3}
+                  dot={{ r: 4, fill: "#14804a" }}
+                  activeDot={{ r: 6 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+        <Panel title="Application stages">
+          <Bars data={applicationStatuses} />
         </Panel>
       </div>
 
@@ -61,6 +157,10 @@ export default function Dashboard() {
       </Panel>
     </div>
   );
+}
+
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
 function Stat({
@@ -102,7 +202,11 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   return (
     <div className="rounded-2xl border border-brand-green/10 bg-white p-5 shadow-[0_12px_35px_rgba(7,53,44,0.07)]">
       <h2 className="mb-4 flex items-center gap-2 font-semibold text-brand-green-deep">
-        {title === "Users by county" && <MapPin className="h-4 w-4 text-brand-green" />}
+        {title === "Users by county" ? (
+          <MapPin className="h-4 w-4 text-brand-green" />
+        ) : title !== "Recent admin activity" ? (
+          <BarChart3 className="h-4 w-4 text-brand-green" />
+        ) : null}
         {title}
       </h2>
       {children}
