@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useApp } from "@/lib/store";
 import AdminFirebaseNotice from "@/components/AdminFirebaseNotice";
 import AdminHeader from "@/components/AdminHeader";
@@ -14,8 +15,11 @@ import {
 } from "recharts";
 import { BarChart3, Mail, MapPin, Users } from "lucide-react";
 
+type DateRange = "today" | "7days" | "30days" | "all";
+
 export default function Dashboard() {
-  const { users, applications, audits, bulkInviteStatus } = useApp();
+  const { users, jobs, applications, audits, bulkInviteStatus } = useApp();
+  const [dateRange, setDateRange] = useState<DateRange>("7days");
   const seekers = users.filter((u) => u.role === "seeker");
   const allTimeApplicants = applications.length;
   const sentApplicantIds = new Set(
@@ -40,6 +44,19 @@ export default function Dashboard() {
   });
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const now = new Date();
+  const rangeDays: Record<DateRange, number | null> = {
+    today: 1,
+    "7days": 7,
+    "30days": 30,
+    all: null,
+  };
+  const rangeStart = new Date(today);
+  const selectedDays = rangeDays[dateRange];
+  if (selectedDays !== null) rangeStart.setDate(today.getDate() - selectedDays + 1);
+  const rangeApplications = validApplications.filter(
+    ({ submittedAt }) => submittedAt <= now && (selectedDays === null || submittedAt >= rangeStart),
+  );
   const hourlyApplications = Array.from({ length: 24 }, (_, hour) => ({
     hour: new Date(2000, 0, 1, hour).toLocaleTimeString([], { hour: "numeric" }),
     applications: validApplications.filter(
@@ -47,17 +64,25 @@ export default function Dashboard() {
         localDateKey(submittedAt) === localDateKey(today) && submittedAt.getHours() === hour,
     ).length,
   }));
-  const dailyApplications = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(today);
-    date.setDate(today.getDate() - (6 - index));
-    const dateKey = localDateKey(date);
-    return {
-      day: date.toLocaleDateString([], { weekday: "short" }),
-      applications: validApplications.filter(
-        ({ submittedAt }) => localDateKey(submittedAt) === dateKey,
-      ).length,
-    };
-  });
+  const dailyApplications =
+    dateRange === "all"
+      ? getMonthlyApplications(rangeApplications, today)
+      : Array.from({ length: selectedDays ?? 7 }, (_, index) => {
+          const date = new Date(rangeStart);
+          date.setDate(rangeStart.getDate() + index);
+          const dateKey = localDateKey(date);
+          return {
+            period:
+              dateRange === "today"
+                ? date.toLocaleDateString([], { month: "short", day: "numeric" })
+                : dateRange === "7days"
+                  ? date.toLocaleDateString([], { weekday: "short" })
+                  : date.toLocaleDateString([], { month: "short", day: "numeric" }),
+            applications: rangeApplications.filter(
+              ({ submittedAt }) => localDateKey(submittedAt) === dateKey,
+            ).length,
+          };
+        });
   const applicationStatuses = [
     ["Submitted", "submitted"],
     ["Reviewed", "reviewed"],
@@ -66,8 +91,13 @@ export default function Dashboard() {
     ["Rejected", "rejected"],
   ].map(([label, status]): [string, number] => [
     label,
-    applications.filter((application) => application.status === status).length,
+    rangeApplications.filter(({ application }) => application.status === status).length,
   ]);
+  const jobsById = new Map(jobs.map((job) => [job.id, job]));
+  const topJobs = group(rangeApplications, ({ application }) => {
+    const job = jobsById.get(application.jobId);
+    return job ? `${job.title} · ${job.companyName}` : "Unavailable job";
+  }).slice(0, 8);
 
   return (
     <div className="space-y-6">
@@ -87,6 +117,33 @@ export default function Dashboard() {
         <Panel title="Users by county">
           <Bars data={byCounty} />
         </Panel>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-2xl border border-brand-green/10 bg-white p-4 shadow-[0_12px_35px_rgba(7,53,44,0.07)] sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <label
+            htmlFor="analytics-date-range"
+            className="text-sm font-semibold text-brand-green-deep"
+          >
+            Analytics date range
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Filters trend, stages, and top jobs. The hourly chart stays on today.
+          </p>
+        </div>
+        <select
+          id="analytics-date-range"
+          value={dateRange}
+          onChange={(event) => {
+            if (isDateRange(event.target.value)) setDateRange(event.target.value);
+          }}
+          className="rounded-lg border border-brand-green/20 bg-white px-3 py-2 text-sm text-brand-green-deep focus:outline-none focus:ring-2 focus:ring-brand-green/30"
+        >
+          <option value="today">Today</option>
+          <option value="7days">Last 7 days</option>
+          <option value="30days">Last 30 days</option>
+          <option value="all">All time</option>
+        </select>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -112,7 +169,7 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </div>
         </Panel>
-        <Panel title="Applications — last 7 days">
+        <Panel title={`Applications — ${dateRangeLabel(dateRange)}`}>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
@@ -120,7 +177,13 @@ export default function Dashboard() {
                 margin={{ top: 8, right: 12, left: -20, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                <XAxis
+                  dataKey="period"
+                  interval={
+                    dateRange === "30days" ? 4 : dateRange === "all" ? "preserveStartEnd" : 0
+                  }
+                  tick={{ fontSize: 11 }}
+                />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Line
@@ -138,6 +201,9 @@ export default function Dashboard() {
         </Panel>
         <Panel title="Application stages">
           <Bars data={applicationStatuses} />
+        </Panel>
+        <Panel title={`Top jobs — ${dateRangeLabel(dateRange)}`}>
+          <Bars data={topJobs} labelWidth="w-48" />
         </Panel>
       </div>
 
@@ -163,6 +229,44 @@ export default function Dashboard() {
 
 function localDateKey(date: Date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function dateRangeLabel(range: DateRange) {
+  const labels: Record<DateRange, string> = {
+    today: "today",
+    "7days": "last 7 days",
+    "30days": "last 30 days",
+    all: "all time",
+  };
+  return labels[range];
+}
+
+function isDateRange(value: string): value is DateRange {
+  return value === "today" || value === "7days" || value === "30days" || value === "all";
+}
+
+function getMonthlyApplications(applications: { submittedAt: Date }[], today: Date) {
+  if (!applications.length) return [];
+  const firstTimestamp = applications.reduce(
+    (first, { submittedAt }) => Math.min(first, submittedAt.getTime()),
+    Number.POSITIVE_INFINITY,
+  );
+  const firstMonth = new Date(firstTimestamp);
+  firstMonth.setDate(1);
+  firstMonth.setHours(0, 0, 0, 0);
+  const months: { period: string; applications: number }[] = [];
+  for (const month = firstMonth; month <= today; month.setMonth(month.getMonth() + 1)) {
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+    months.push({
+      period: month.toLocaleDateString([], { month: "short", year: "numeric" }),
+      applications: applications.filter(
+        ({ submittedAt }) =>
+          submittedAt.getFullYear() === year && submittedAt.getMonth() === monthIndex,
+      ).length,
+    });
+  }
+  return months;
 }
 
 function Stat({
@@ -233,14 +337,14 @@ function group<T>(items: T[], key: (t: T) => string) {
   return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
 }
 
-function Bars({ data }: { data: [string, number][] }) {
+function Bars({ data, labelWidth = "w-24" }: { data: [string, number][]; labelWidth?: string }) {
   const max = Math.max(1, ...data.map(([, v]) => v));
   if (!data.length) return <p className="text-sm text-muted-foreground">No data yet.</p>;
   return (
     <div className="space-y-2">
       {data.slice(0, 8).map(([k, v]) => (
         <div key={k} className="flex items-center gap-3 text-sm">
-          <div className="w-24 truncate">{k}</div>
+          <div className={`${labelWidth} shrink-0 truncate`}>{k}</div>
           <div className="h-2 flex-1 rounded bg-secondary">
             <div className="h-2 rounded bg-primary" style={{ width: `${(v / max) * 100}%` }} />
           </div>
