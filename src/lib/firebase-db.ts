@@ -21,6 +21,8 @@ import { getFirebaseDb } from "./firebase.js";
  * /audits/{pushId}          — append-only admin audit trail
  * /settings                 — singleton: websiteMode, maintenanceMessage
  * /emailQueue/{pushId}      — outbound email queue (processed by worker script)
+ * /invitationBatches/{id}   — durable invitation recipients and message snapshots
+ * /invitationBatchStatus    — progress summaries for invitation batches
  * /__debug/{timestamp}      — optional RTDB connectivity test writes
  */
 export const RTDB_PATHS = {
@@ -33,6 +35,8 @@ export const RTDB_PATHS = {
   audits: "audits",
   settings: "settings",
   emailQueue: "emailQueue",
+  invitationBatches: "invitationBatches",
+  invitationBatchStatus: "invitationBatchStatus",
 } as const;
 
 export const toArray = <T extends { id?: string }>(val: unknown): T[] => {

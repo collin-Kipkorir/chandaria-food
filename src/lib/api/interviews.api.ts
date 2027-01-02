@@ -1,30 +1,23 @@
-import { getDatabaseValue, getFirebaseAdminDatabase, objectToArray, setDatabaseValue } from "../server-firebase.js";
-import { EmailService } from "../email/EmailService.js";
+import { randomUUID } from "node:crypto";
+import { getDatabaseValue, getFirebaseAdminDatabase, objectToArray } from "../server-firebase.js";
 import {
-  buildInvitationCampaignId,
   buildInvitationStatusRecord,
   buildInvitationStatusKey,
   buildRealtimeDatabaseKey,
   hasReceivedInvitation,
-  shouldSkipInvitation,
   type InvitationStatusRecord,
 } from "../invitation-eligibility.js";
+import {
+  filterApplicationsByMinimumAge,
+  resolveMinimumApplicationAgeDays,
+} from "../bulk-invitations.js";
 import type { EmailLog, InterviewInvitation, JobApplication, Job } from "../types.ts";
 
-const emailService = new EmailService();
 const DEFAULT_INVITATION_SUBJECT =
   "Interview Invitation | {{job}} Position | {{companyName}}";
 const BRAND_NAME = "AjiraConnect Kenya";
 const DEFAULT_INVITATION_MESSAGE =
   "Hello {{name}},\n\nWe would like to invite you to interview for the {{job}} position in {{county}}. Interview date and venue will be communicated shortly. Please review the details and confirm your availability.\n\nPlease ensure you bring the following documents to the interview:\n1. Submit documents - {{documentUploadUrl}}\n2. Work Ethics / Labour Clearance - {{workEthicsUrl}}\n3. Food Handler Certificate - {{foodHandlerCertUrl}}\n\nThank you.";
-const EMAILJS_RATE_LIMIT_DELAY_MS = 1100;
-
-function waitForEmailRateLimit() {
-  return new Promise<void>((resolve) =>
-    setTimeout(resolve, EMAILJS_RATE_LIMIT_DELAY_MS),
-  );
-}
-
 function replacePlaceholders(template: string, data: Record<string, string>) {
   return template.replace(/{{\s*([^}]+)\s*}}/g, (_, key) => {
     const normalized = key.trim().toLowerCase();
@@ -110,8 +103,10 @@ export async function previewInvitationsData(body: {
   jobId?: string | null;
   county?: string | null;
   notYetSent?: boolean;
+  minApplicationAgeDays?: unknown;
 }) {
   const onlyNew = Boolean(body.notYetSent);
+  const minApplicationAgeDays = resolveMinimumApplicationAgeDays(body.minApplicationAgeDays);
   const [applicationsValue, emailLogsValue, interviewsValue, inviteStatusesValue] = await Promise.all([
     getDatabaseValue<Record<string, unknown> | null>("applications"),
     getDatabaseValue<Record<string, unknown> | null>("emailLogs"),
@@ -126,6 +121,7 @@ export async function previewInvitationsData(body: {
   let matched = applications;
   if (body.jobId) matched = matched.filter((app) => app.jobId === body.jobId);
   if (body.county) matched = matched.filter((app) => app.county === body.county);
+  matched = filterApplicationsByMinimumAge(matched, minApplicationAgeDays);
 
   const uniqueMatched = Array.from(
     matched.reduce<Map<string, JobApplication>>((map, app) => {
@@ -160,12 +156,15 @@ export async function sendInvitationsData(body: {
   documentUploadUrl?: string;
   workEthicsUrl?: string;
   foodHandlerCertUrl?: string;
+  minApplicationAgeDays?: unknown;
 }) {
+  const minApplicationAgeDays = resolveMinimumApplicationAgeDays(body.minApplicationAgeDays);
   const requestId = `invite-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   console.log(`[invites][${requestId}] request started`, {
     jobId: body.jobId ?? null,
     county: body.county ?? null,
     notYetSent: Boolean(body.notYetSent),
+    minApplicationAgeDays: minApplicationAgeDays ?? null,
     applicationIds: body.applicationIds?.length ?? 0,
   });
 
@@ -199,6 +198,7 @@ export async function sendInvitationsData(body: {
   }
   if (body.jobId) targets = targets.filter((app) => app.jobId === body.jobId);
   if (body.county) targets = targets.filter((app) => app.county === body.county);
+  targets = filterApplicationsByMinimumAge(targets, minApplicationAgeDays);
 
   const uniqueTargets = Array.from(
     targets.reduce<Map<string, JobApplication>>((map, app) => {
@@ -225,35 +225,53 @@ export async function sendInvitationsData(body: {
     onlyNew,
   });
 
-  let sent = 0;
-  let skipped = 0;
-  let failed = 0;
-  const sentItems: Array<{ applicantName: string; applicantEmail: string; subject: string; message: string; sentAt: string }> = [];
+  const recipients = filteredTargets.filter((application) =>
+    Boolean(application.applicantEmail?.trim()),
+  );
+  const skipped = filteredTargets.length - recipients.length;
+  if (recipients.length === 0) {
+    return { requestId, batchId: null, queued: 0, sent: 0, skipped, failed: 0 };
+  }
 
-  for (let index = 0; index < filteredTargets.length; index++) {
-    const application = filteredTargets[index];
-    const already = shouldSkipInvitation(application, emailLogs, interviews, onlyNew, invitationStatuses);
-    if (already) {
-      skipped++;
-      console.log(`[invites][${requestId}][skip] skipping ${application.applicantEmail} (${application.id}) - already invited`);
-      continue;
-    }
+  const adminDb = getFirebaseAdminDatabase();
+  if (!adminDb) {
+    throw new Error("Invitation queue requires Firebase Admin credentials.");
+  }
 
-    const recipientEmail = (application.applicantEmail ?? "").trim();
-    if (!recipientEmail) {
-      skipped++;
-      console.warn(`[invites][${requestId}][skip] skipping application ${application.id} - no applicant email on record`);
-      continue;
-    }
+  const batchId = randomUUID();
+  const createdAt = new Date().toISOString();
+  const batchProgress = {
+    id: batchId,
+    status: "queued",
+    total: recipients.length + skipped,
+    pending: recipients.length,
+    sent: 0,
+    skipped,
+    failed: 0,
+    createdAt,
+    updatedAt: createdAt,
+    pauseReason: null,
+  };
+  const updates: Record<string, unknown> = {
+    [`invitationBatchStatus/${batchId}`]: batchProgress,
+    "settings/latestInvitationBatchId": batchId,
+  };
 
-    const job = jobs.find((j) => j.id === application.jobId);
-    const resolvedSubjectTemplate = (body.subject ?? "").trim() || DEFAULT_INVITATION_SUBJECT;
-    const resolvedMessage = (body.message ?? "").trim() || DEFAULT_INVITATION_MESSAGE;
-    const hour = new Date().getHours();
-    const greeting = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : hour >= 17 && hour < 22 ? "Good evening" : "Hello";
+  const resolvedSubjectTemplate = (body.subject ?? "").trim() || DEFAULT_INVITATION_SUBJECT;
+  const resolvedMessage = (body.message ?? "").trim() || DEFAULT_INVITATION_MESSAGE;
+  const hour = new Date().getHours();
+  const greeting =
+    hour >= 5 && hour < 12
+      ? "Good morning"
+      : hour >= 12 && hour < 17
+        ? "Good afternoon"
+        : hour >= 17 && hour < 22
+          ? "Good evening"
+          : "Hello";
+  const defaultCertUrl = "https://kwcp-certificate.vercel.app/";
 
-    const DEFAULT_CERT_URL = "https://kwcp-certificate.vercel.app/";
-
+  recipients.forEach((application, index) => {
+    const job = jobs.find((item) => item.id === application.jobId);
     const data = {
       name: application.applicantName,
       job: job?.title ?? "",
@@ -261,121 +279,39 @@ export async function sendInvitationsData(body: {
       interview_date: body.interviewDate ?? "",
       location: body.location ?? application.county ?? "",
       companyname: job?.companyName?.trim() || BRAND_NAME,
-      sentdate: new Date().toISOString().slice(0,10),
+      sentdate: createdAt.slice(0, 10),
       greeting,
       hremail: "",
-      documentuploadurl: body.documentUploadUrl ?? DEFAULT_CERT_URL,
-      workethicsurl: body.workEthicsUrl ?? DEFAULT_CERT_URL,
-      foodhandlercerturl: body.foodHandlerCertUrl ?? DEFAULT_CERT_URL,
+      documentuploadurl: body.documentUploadUrl ?? defaultCertUrl,
+      workethicsurl: body.workEthicsUrl ?? defaultCertUrl,
+      foodhandlercerturl: body.foodHandlerCertUrl ?? defaultCertUrl,
     };
-    const resolvedSubject = replacePlaceholders(resolvedSubjectTemplate, data);
+    const subject = replacePlaceholders(resolvedSubjectTemplate, data);
     const personalized = replacePlaceholders(resolvedMessage, data);
+    const html =
+      body.html && typeof body.html === "string" && body.html.trim()
+        ? replacePlaceholders(body.html, data)
+        : buildHtmlBody(personalized, body.invitationUrl, body.invitationText);
 
-    // If admin provided a full HTML template in the request body, prefer that
-    let html: string;
-    if (body.html && typeof body.html === "string" && body.html.trim()) {
-      html = replacePlaceholders(body.html, data);
-    } else {
-      html = buildHtmlBody(personalized, body.invitationUrl, body.invitationText);
-    }
-
-    console.log(`[invites][${requestId}] sending to ${application.applicantEmail}`, {
-      applicationId: application.id,
-      subject: resolvedSubject,
-      htmlLength: html.length,
-    });
-
-    const adminDb = getFirebaseAdminDatabase();
+    const recipientKey = buildRealtimeDatabaseKey(application.id);
+    const interviewId = `${batchId}-${index}-invite`;
     const statusKey = buildInvitationStatusKey(application);
-    const statusPath = `bulkInviteStatus/${buildRealtimeDatabaseKey(statusKey)}`;
-    const pendingStatus = buildInvitationStatusRecord(application, "pending");
+    const statusRecord = buildInvitationStatusRecord(application, "pending");
+    const recipientPath = `invitationBatches/${batchId}/recipients/${recipientKey}`;
+    const invitationStatusPath = `bulkInviteStatus/${buildRealtimeDatabaseKey(statusKey)}`;
 
-    if (adminDb) {
-      await adminDb.ref(statusPath).set({
-        id: statusKey,
-        key: statusKey,
-        ...pendingStatus,
-      });
-    } else {
-      await setDatabaseValue(statusPath, {
-        id: statusKey,
-        key: statusKey,
-        ...pendingStatus,
-      });
-    }
-
-    // Always send the designed HTML template as the message body. Do not send plain-text fallback.
-    const sendStartedAt = Date.now();
-    const result = await emailService.send({
-      to: recipientEmail,
-      name: application.applicantName,
-      subject: resolvedSubject,
-      html,
-    });
-    console.log(`[invites][${requestId}] provider result`, {
+    updates[recipientPath] = {
+      id: recipientKey,
       applicationId: application.id,
-      recipient: recipientEmail,
-      ok: result.ok,
-      durationMs: Date.now() - sendStartedAt,
-      error: result.error ?? null,
-    });
-
-    // Detailed logging for send result to assist in diagnosing production failures
-    if (!result.ok) {
-      failed++;
-      console.error(`[invites][${requestId}][error] send failed for ${application.applicantEmail}`, {
-        applicationId: application.id,
-        error: result.error,
-      });
-      if (adminDb) {
-        await adminDb.ref(statusPath).set({
-          id: statusKey,
-          key: statusKey,
-          ...buildInvitationStatusRecord(application, "failed"),
-        });
-      } else {
-        await setDatabaseValue(statusPath, {
-          id: statusKey,
-          key: statusKey,
-          ...buildInvitationStatusRecord(application, "failed"),
-        });
-      }
-    } else {
-      console.log(`[invites][${requestId}][ok] sent to ${application.applicantEmail}`, {
-        applicationId: application.id,
-        info: result.info,
-      });
-      if (adminDb) {
-        await adminDb.ref(statusPath).set({
-          id: statusKey,
-          key: statusKey,
-          ...buildInvitationStatusRecord(application, "sent", new Date().toISOString()),
-        });
-      } else {
-        await setDatabaseValue(statusPath, {
-          id: statusKey,
-          key: statusKey,
-          ...buildInvitationStatusRecord(application, "sent", new Date().toISOString()),
-        });
-      }
-    }
-
-    const logId = `${Date.now()}-${application.id}`;
-    if (adminDb) {
-      await adminDb.ref(`emailLogs/${logId}`).set({
-        id: logId,
-        campaignId: buildInvitationCampaignId(application),
-        userId: application.userId ?? "",
-        applicationId: application.id,
-        status: result.ok ? "sent" : "failed",
-        sentAt: new Date().toISOString(),
-      });
-
-      const interviewId = `${Date.now()}-${application.id}-invite`;
-        await adminDb.ref(`interviews/${interviewId}`).set({
+      applicantName: application.applicantName,
+      applicantEmail: application.applicantEmail.trim(),
+      userId: application.userId ?? "",
+      jobId: application.jobId,
+      interviewId,
+      interview: {
         id: interviewId,
         userId: application.userId ?? "",
-        subject: resolvedSubject,
+        subject,
         applicationId: application.id,
         companyName: job?.companyName ?? "",
         jobTitle: job?.title ?? "",
@@ -384,38 +320,138 @@ export async function sendInvitationsData(body: {
         venue: data.location,
         message: html,
         bannerImageUrl: "",
-        status: result.ok ? "pending" : "failed",
-        createdAt: new Date().toISOString(),
-      });
-    } else {
-      console.warn(`[invites][${requestId}] Firebase Admin unavailable; skipping persistence`, {
-        applicationId: application.id,
-      });
-    }
+        status: "pending",
+        createdAt,
+      },
+      subject,
+      html,
+      status: "queued",
+      attempts: 0,
+      createdAt,
+    };
+    updates[invitationStatusPath] = {
+      id: statusKey,
+      key: statusKey,
+      ...statusRecord,
+    };
+  });
 
-    if (result.ok) {
-      sent++;
-      sentItems.push({
-        applicantName: application.applicantName,
-        applicantEmail: application.applicantEmail,
-        subject: resolvedSubject,
-        message: html,
-        sentAt: new Date().toISOString(),
-      });
-    }
+  await adminDb.ref().update(updates);
+  console.log(`[invites][${requestId}] batch queued`, {
+    batchId,
+    queued: recipients.length,
+    skipped,
+  });
+  return {
+    requestId,
+    batchId,
+    queued: recipients.length,
+    sent: 0,
+    skipped,
+    failed: 0,
+    batch: batchProgress,
+  };
+}
 
-    if (index < filteredTargets.length - 1) {
-      await waitForEmailRateLimit();
-    }
+export interface InvitationBatchStatus {
+  id: string;
+  status: "queued" | "processing" | "paused" | "completed" | "completed_with_failures";
+  total: number;
+  pending: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  createdAt: string;
+  updatedAt: string;
+  pauseReason?: string | null;
+}
+
+interface InvitationBatchRecipient {
+  id: string;
+  applicationId: string;
+  applicantName: string;
+  applicantEmail: string;
+  userId: string;
+  jobId: string;
+  status: "queued" | "processing" | "sent" | "failed";
+  attempts: number;
+  interviewId: string;
+  interview: InterviewInvitation;
+}
+
+function validateInvitationBatchId(batchId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(batchId)) {
+    throw new Error("Invalid invitation batch ID.");
+  }
+}
+
+export async function getInvitationBatchStatusData(batchId?: string | null) {
+  let resolvedBatchId = batchId?.trim();
+  if (!resolvedBatchId) {
+    const settings = await getDatabaseValue<{ latestInvitationBatchId?: string } | null>(
+      "settings",
+    );
+    resolvedBatchId = settings?.latestInvitationBatchId;
+  }
+  if (!resolvedBatchId) return null;
+  validateInvitationBatchId(resolvedBatchId);
+  return getDatabaseValue<InvitationBatchStatus | null>(`invitationBatchStatus/${resolvedBatchId}`);
+}
+
+export async function retryFailedInvitationsData(batchId: string) {
+  validateInvitationBatchId(batchId);
+  const adminDb = getFirebaseAdminDatabase();
+  if (!adminDb) {
+    throw new Error("Retrying invitation batches requires Firebase Admin credentials.");
   }
 
-  console.log(`[invites][${requestId}] request complete`, {
-    sent,
-    skipped,
-    failed,
-    sentItems: sentItems.length,
-  });
-  return { requestId, sent, skipped, failed, sentItems };
+  const statusRef = adminDb.ref(`invitationBatchStatus/${batchId}`);
+  const statusSnapshot = await statusRef.get();
+  const status = statusSnapshot.val() as InvitationBatchStatus | null;
+  if (!status) throw new Error("Invitation batch was not found.");
+
+  const recipientsRef = adminDb.ref(`invitationBatches/${batchId}/recipients`);
+  const failedSnapshot = await recipientsRef.orderByChild("status").equalTo("failed").get();
+  const failedRecipients = objectToArray<InvitationBatchRecipient>(failedSnapshot.val());
+  if (failedRecipients.length === 0 && status.status !== "paused") {
+    throw new Error("This invitation batch has no failed recipients to retry.");
+  }
+
+  const updates: Record<string, unknown> = {};
+  for (const recipient of failedRecipients) {
+    const recipientPath = `invitationBatches/${batchId}/recipients/${recipient.id}`;
+    const recipientKey = recipient.userId?.trim() || recipient.applicantEmail.trim().toLowerCase();
+    const statusKey = `${recipientKey}::${recipient.jobId ?? "all"}`;
+    updates[`${recipientPath}/status`] = "queued";
+    updates[`${recipientPath}/lastError`] = null;
+    updates[`${recipientPath}/updatedAt`] = new Date().toISOString();
+    updates[`bulkInviteStatus/${buildRealtimeDatabaseKey(statusKey)}`] = {
+      id: statusKey,
+      key: statusKey,
+      recipientKey,
+      applicationId: recipient.applicationId,
+      jobId: recipient.jobId ?? "all",
+      status: "pending",
+    };
+  }
+
+  const pending = status.pending + failedRecipients.length;
+  const nextStatus: InvitationBatchStatus = {
+    ...status,
+    status: "queued",
+    pending,
+    failed: Math.max(0, status.failed - failedRecipients.length),
+    updatedAt: new Date().toISOString(),
+    pauseReason: null,
+  };
+  updates[`invitationBatchStatus/${batchId}`] = nextStatus;
+  updates["emailWorkerStatus/provider"] = {
+    paused: false,
+    reason: null,
+    updatedAt: new Date().toISOString(),
+  };
+  await adminDb.ref().update(updates);
+  return nextStatus;
 }
 
 export async function getInterviewHistoryData() {

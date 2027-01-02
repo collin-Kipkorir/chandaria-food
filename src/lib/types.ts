@@ -50,7 +50,7 @@ export interface InterviewInvitation {
   venue: string;
   message: string;
   bannerImageUrl: string;
-  status: "pending" | "confirmed" | "declined" | "completed";
+  status: "pending" | "confirmed" | "declined" | "completed" | "failed";
   createdAt: string;
 }
 

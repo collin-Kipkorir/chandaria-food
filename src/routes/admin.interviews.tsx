@@ -12,10 +12,27 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { countBulkInvitePreview } from "@/lib/bulk-invitations";
+import {
+  countBulkInvitePreview,
+  resolveMinimumApplicationAgeDays,
+  type MinimumApplicationAgeDays,
+} from "@/lib/bulk-invitations";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import AdminHeader from "@/components/AdminHeader";
+
+type BatchProgress = {
+  id: string;
+  status: "queued" | "processing" | "paused" | "completed" | "completed_with_failures";
+  total: number;
+  pending: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  createdAt: string;
+  updatedAt: string;
+  pauseReason?: string | null;
+};
 
 const TEMPLATE_HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -130,6 +147,7 @@ export default function InterviewsPage() {
   const [open, setOpen] = useState(false);
   const [jobId, setJobId] = useState<string>(NONE_SELECT_VALUE);
   const [county, setCounty] = useState<string>(NONE_SELECT_VALUE);
+  const [minimumAge, setMinimumAge] = useState<MinimumApplicationAgeDays | "any">("any");
   const [onlyNew, setOnlyNew] = useState(true);
   const [subject, setSubject] = useState(
     "Interview Invitation | {{job}} Position | {{companyName}}",
@@ -156,6 +174,7 @@ export default function InterviewsPage() {
   const [sending, setSending] = useState(false);
   const [autoCheckedOnce, setAutoCheckedOnce] = useState(false);
   const [preview, setPreview] = useState({ total: 0, alreadyInvited: 0, toSend: 0 });
+  const [batchProgress, setBatchProgress] = useState<BatchProgress | null>(null);
   const messageRef = useRef<HTMLTextAreaElement | null>(null);
   const placeholderText = "{{name}}, {{job}}, {{county}}, {{interview_date}}, {{location}}, {{companyName}}, {{sentDate}}, {{hrEmail}}, {{documentUploadUrl}}, {{workEthicsUrl}}, {{foodHandlerCertUrl}}";
 
@@ -173,10 +192,64 @@ export default function InterviewsPage() {
 
   const selectedCountyLabel = county !== NONE_SELECT_VALUE ? county : "All counties";
 
+  const activeBatchId = batchProgress?.id;
+  const activeBatchStatus = batchProgress?.status;
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      try {
+        const query = activeBatchId ? `?batchId=${encodeURIComponent(activeBatchId)}` : "";
+        const response = await fetch(`/api/interviews/batch${query}`);
+        if (response.status === 404) {
+          if (active) setBatchProgress(null);
+          return;
+        }
+        if (!response.ok) throw new Error("Invitation batch progress request failed.");
+        const data = await response.json();
+        if (active) setBatchProgress(data.batch ?? null);
+      } catch (error) {
+        console.error("Unable to refresh invitation batch progress", error);
+      }
+    };
+
+    void poll();
+    const isActive =
+      !activeBatchStatus ||
+      activeBatchStatus === "queued" ||
+      activeBatchStatus === "processing";
+    const interval = isActive ? window.setInterval(() => void poll(), 3000) : undefined;
+    return () => {
+      active = false;
+      if (interval !== undefined) window.clearInterval(interval);
+    };
+  }, [activeBatchId, activeBatchStatus]);
+
+  const retryFailedRecipients = async () => {
+    if (!batchProgress) return;
+    try {
+      const response = await fetch("/api/interviews/batch", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ batchId: batchProgress.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Unable to retry failed invitations.");
+      setBatchProgress(data.batch);
+      toast.success(
+        batchProgress.failed > 0
+          ? `Requeued ${batchProgress.failed} failed invitation${batchProgress.failed === 1 ? "" : "s"}.`
+          : "Invitation batch resumed.",
+      );
+    } catch (error) {
+      console.error("Unable to retry failed invitations", error);
+      toast.error(error instanceof Error ? error.message : "Unable to retry failed invitations.");
+    }
+  };
+
   useEffect(() => {
     if (recentSends.length === 0 && interviews.length > 0) {
       const seeded = interviews
-        .filter((invitation) => invitation.message)
+        .filter((invitation) => invitation.message && invitation.status !== "failed")
         .slice(0, 6)
         .map((invitation) => {
           const application = applications.find((app) => app.id === invitation.applicationId);
@@ -203,6 +276,7 @@ export default function InterviewsPage() {
           jobId: jobId !== NONE_SELECT_VALUE ? jobId : undefined,
           county: county !== NONE_SELECT_VALUE ? county : undefined,
           notYetSent: onlyNew,
+          minApplicationAgeDays: minimumAge === "any" ? undefined : minimumAge,
         }),
       });
       if (!response.ok) throw new Error("Preview request failed");
@@ -219,13 +293,14 @@ export default function InterviewsPage() {
           jobIds: jobId !== NONE_SELECT_VALUE ? [jobId] : undefined,
           counties: county !== NONE_SELECT_VALUE ? [county] : undefined,
           notYetSent: onlyNew,
+          minApplicationAgeDays: minimumAge === "any" ? undefined : minimumAge,
         };
         const local = countBulkInvitePreview(
           applications,
           users,
           emailLogs,
           interviews,
-          filters as any,
+          filters,
           bulkInviteStatus,
         );
         setPreview({ total: local.total, alreadyInvited: local.alreadyInvited, toSend: local.toSend });
@@ -238,7 +313,7 @@ export default function InterviewsPage() {
 
   useEffect(() => {
     void refreshPreview(open);
-  }, [open, jobId, county, onlyNew]);
+  }, [open, jobId, county, onlyNew, minimumAge]);
 
   const insertLinkPlaceholder = (labelOverride?: string, urlOverride?: string) => {
     const label = (labelOverride ?? linkLabel).trim();
@@ -288,6 +363,7 @@ export default function InterviewsPage() {
         jobId: jobId !== "__none__" ? jobId : null,
         county: county !== "__none__" ? county : null,
         onlyNew,
+        minimumAge: minimumAge === "any" ? null : minimumAge,
       });
       const response = await fetch("/api/interviews/send", {
         method: "POST",
@@ -296,6 +372,7 @@ export default function InterviewsPage() {
           jobId: jobId !== "__none__" ? jobId : undefined,
           county: county !== "__none__" ? county : undefined,
           notYetSent: onlyNew,
+          minApplicationAgeDays: minimumAge === "any" ? undefined : minimumAge,
           subject: resolvedSubject,
           message: message || "",
           html: (message || "").trim().startsWith("<") ? message : TEMPLATE_HTML,
@@ -323,22 +400,19 @@ export default function InterviewsPage() {
       const result = await response.json();
       console.log("[admin][interviews] send response", {
         requestId: result.requestId,
-        sent: result.sent,
+        batchId: result.batchId,
+        queued: result.queued,
         skipped: result.skipped,
-        failed: result.failed,
       });
-      setRecentSends((prev) => [...(result.sentItems ?? []), ...prev].slice(0, 6));
-      setPreview((prev) => ({
-        total: prev.total,
-        alreadyInvited: prev.alreadyInvited + (result.sent ?? 0),
-        toSend: Math.max(0, prev.toSend - (result.sent ?? 0)),
-      }));
-      if (result.failed > 0) {
+      if (result.batch) {
+        setBatchProgress(result.batch);
+        toast.success(`Queued ${result.queued} invitation${result.queued === 1 ? "" : "s"}.`);
+      } else if (result.skipped > 0) {
         toast.error(
-          `Sent ${result.sent}, skipped ${result.skipped}, failed ${result.failed}`,
+          `Nothing queued. ${result.skipped} selected applicant${result.skipped === 1 ? " has" : "s have"} no email address.`,
         );
       } else {
-        toast.success(`Sent ${result.sent} invitations, skipped ${result.skipped}`);
+        toast.error("No invitations were queued. Refresh the preview and try again.");
       }
       await refreshPreview(false);
       setOpen(false);
@@ -525,6 +599,62 @@ export default function InterviewsPage() {
         <Button onClick={() => setOpen(true)}>Bulk invite</Button>
       </AdminHeader>
 
+      {batchProgress && (
+        <section className="mt-4 rounded-xl border border-border bg-card p-4 shadow-sm" aria-live="polite">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Latest invitation batch</h2>
+              <p className="text-sm text-muted-foreground">
+                {batchProgress.status === "paused"
+                  ? "Paused — resolve the provider issue, then resume."
+                  : batchProgress.status === "processing"
+                    ? "Sending invitations in the background."
+                    : batchProgress.status === "queued"
+                      ? "Waiting for the email worker."
+                      : batchProgress.status === "completed_with_failures"
+                        ? "Finished with failed invitations."
+                        : "All invitations processed."}
+              </p>
+            </div>
+            {(batchProgress.failed > 0 || batchProgress.status === "paused") && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={retryFailedRecipients}
+                disabled={batchProgress.status === "queued" || batchProgress.status === "processing"}
+              >
+                {batchProgress.failed > 0
+                  ? `Retry failed (${batchProgress.failed})`
+                  : "Resume batch"}
+              </Button>
+            )}
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary">
+            <div
+              className="h-full rounded-full bg-primary transition-[width]"
+              style={{
+                width: `${batchProgress.total
+                  ? ((batchProgress.sent + batchProgress.failed + batchProgress.skipped) /
+                      batchProgress.total) *
+                    100
+                  : 100}%`,
+              }}
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+            <span>Sent: {batchProgress.sent}</span>
+            <span>Waiting: {batchProgress.pending}</span>
+            <span>Failed: {batchProgress.failed}</span>
+            <span>Skipped: {batchProgress.skipped}</span>
+          </div>
+          {batchProgress.pauseReason && (
+            <p className="mt-2 text-sm text-destructive">
+              Provider reported: {batchProgress.pauseReason}
+            </p>
+          )}
+        </section>
+      )}
+
       <div className="space-y-6">
         <div className="rounded-xl border bg-card p-5 shadow-sm">
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -551,7 +681,7 @@ export default function InterviewsPage() {
           <div className="rounded-xl border bg-card p-5 shadow-sm">
             {open && (
               <div className="mt-5 grid gap-4">
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-3">
                   <div className="grid gap-2">
                     <Label>Job (optional)</Label>
                     <Select value={jobId} onValueChange={setJobId}>
@@ -584,6 +714,34 @@ export default function InterviewsPage() {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label>Application age</Label>
+                    <Select
+                      value={minimumAge === "any" ? "any" : String(minimumAge)}
+                      onValueChange={(value) => {
+                        if (value === "any") {
+                          setMinimumAge("any");
+                          return;
+                        }
+                        setMinimumAge(resolveMinimumApplicationAgeDays(value) ?? "any");
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="any">Any age</SelectItem>
+                        <SelectItem value="1">At least 1 day old</SelectItem>
+                        <SelectItem value="2">At least 2 days old</SelectItem>
+                        <SelectItem value="3">At least 3 days old</SelectItem>
+                        <SelectItem value="7">At least 1 week old</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Applicants newer than the selected age are excluded.
+                    </p>
                   </div>
                 </div>
 

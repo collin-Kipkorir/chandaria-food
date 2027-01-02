@@ -10,6 +10,8 @@ import {
   previewInvitationsData,
   sendInvitationsData,
   getInterviewHistoryData,
+  getInvitationBatchStatusData,
+  retryFailedInvitationsData,
 } from "./lib/api/interviews.api";
 
 // h3 swallows in-handler throws into a normal 500 Response with body
@@ -134,15 +136,61 @@ export default {
         const result = await sendInvitationsData(body);
         console.log("[api][interviews/send] request complete", {
           requestId: result.requestId,
-          sent: result.sent,
+          batchId: result.batchId,
+          queued: result.queued,
           skipped: result.skipped,
-          failed: result.failed,
         });
         return new Response(JSON.stringify(result), {
           status: 200,
           headers: {
             "content-type": "application/json",
             "access-control-allow-origin": "*",
+          },
+        });
+      }
+
+      if (url.pathname === "/api/interviews/batch") {
+        if (request.method === "OPTIONS") {
+          return new Response(null, {
+            status: 204,
+            headers: {
+              "access-control-allow-origin": "*",
+              "access-control-allow-methods": "GET, POST, OPTIONS",
+              "access-control-allow-headers": "Content-Type",
+            },
+          });
+        }
+
+        if (request.method === "GET") {
+          const batchId = url.searchParams.get("batchId");
+          const batch = await getInvitationBatchStatusData(batchId);
+          return new Response(JSON.stringify(batch ? { batch } : { error: "No invitation batch found." }), {
+            status: batch ? 200 : 404,
+            headers: {
+              "content-type": "application/json",
+              "access-control-allow-origin": "*",
+            },
+          });
+        }
+
+        if (request.method === "POST") {
+          const body = await request.json() as { batchId?: string };
+          const batch = await retryFailedInvitationsData(body.batchId ?? "");
+          return new Response(JSON.stringify({ batch }), {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "access-control-allow-origin": "*",
+            },
+          });
+        }
+
+        return new Response(JSON.stringify({ error: "Method not allowed" }), {
+          status: 405,
+          headers: {
+            "content-type": "application/json",
+            "access-control-allow-origin": "*",
+            allow: "GET, POST, OPTIONS",
           },
         });
       }

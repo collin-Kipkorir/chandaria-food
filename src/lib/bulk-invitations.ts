@@ -8,7 +8,41 @@ export type BulkInvitationFilters = {
   counties?: string[];
   /** When true, exclude applicants who already received an invitation */
   notYetSent?: boolean;
+  /** Exclude applications newer than this many days */
+  minApplicationAgeDays?: MinimumApplicationAgeDays;
 };
+
+export type MinimumApplicationAgeDays = 1 | 2 | 3 | 7;
+
+const MINIMUM_APPLICATION_AGE_OPTIONS: MinimumApplicationAgeDays[] = [1, 2, 3, 7];
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
+
+export function resolveMinimumApplicationAgeDays(
+  value: unknown,
+): MinimumApplicationAgeDays | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const parsedValue = typeof value === "string" ? Number(value) : value;
+  if (
+    typeof parsedValue !== "number" ||
+    !MINIMUM_APPLICATION_AGE_OPTIONS.includes(parsedValue as MinimumApplicationAgeDays)
+  ) {
+    throw new Error("Minimum application age must be 1, 2, 3, or 7 days.");
+  }
+  return parsedValue as MinimumApplicationAgeDays;
+}
+
+export function filterApplicationsByMinimumAge(
+  applications: JobApplication[],
+  minApplicationAgeDays?: MinimumApplicationAgeDays,
+  now = new Date(),
+): JobApplication[] {
+  if (minApplicationAgeDays === undefined) return applications.slice();
+  const cutoff = now.getTime() - minApplicationAgeDays * DAY_IN_MILLISECONDS;
+  return applications.filter((application) => {
+    const submittedAt = new Date(application.createdAt).getTime();
+    return Number.isFinite(submittedAt) && submittedAt <= cutoff;
+  });
+}
 
 export function resolveUserForApplication(
   application: JobApplication,
@@ -47,7 +81,7 @@ export function hasReceivedInvitation(
     return true;
   }
 
-  if (interviews.some((i) => i.applicationId === application.id)) {
+  if (interviews.some((i) => i.applicationId === application.id && i.status !== "failed")) {
     return true;
   }
 
@@ -76,7 +110,7 @@ export function filterApplicationsForBulkInvite(
   filters: BulkInvitationFilters,
   invitationStatuses: InvitationStatusRecord[] = [],
 ): JobApplication[] {
-  let targets = applications.slice();
+  let targets = filterApplicationsByMinimumAge(applications, filters.minApplicationAgeDays);
 
   const jobIds = filters.jobIds?.filter(Boolean) ?? [];
   if (jobIds.length > 0) {

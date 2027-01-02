@@ -62,7 +62,7 @@ export function buildInvitationStatusRecord(
     applicationId: application.id,
     jobId: application.jobId ?? "all",
     status,
-    sentAt,
+    ...(sentAt ? { sentAt } : {}),
   };
 }
 
@@ -104,7 +104,8 @@ export function hasReceivedInvitation(
     return true;
   }
 
-  if (interviews.some((invite) => invite.applicationId === application.id)) return true;
+  if (interviews.some((invite) => invite.applicationId === application.id && invite.status !== "failed"))
+    return true;
 
   const applicationId = application.id?.trim();
   const userId = normalizeValue(application.userId);

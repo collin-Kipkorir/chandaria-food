@@ -30,9 +30,9 @@ export default async function handler(req: any, res: any) {
     const result = await sendInvitationsData(body as Record<string, unknown>);
     console.log("[api][interviews/send] request complete", {
       requestId: result.requestId,
-      sent: result.sent,
+      batchId: result.batchId,
+      queued: result.queued,
       skipped: result.skipped,
-      failed: result.failed,
     });
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.status(200).json(result);
